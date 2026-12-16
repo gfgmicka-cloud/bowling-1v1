@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>🎳 Bowling 3D — 1 contre 1</title>
+<meta name="description" content="Jeu de bowling 3D en ligne, 1 contre 1 : crée un salon, partage le lien et affronte un ami en direct. Solo contre l'IA aussi !">
+<style>
+  :root{
+    --bg:#07051a; --panel:rgba(16,12,44,.88); --panel2:rgba(28,20,72,.92);
+    --txt:#f4f1ff; --muted:#b9b0e8; --accent:#ff2e88; --accent2:#00e5ff;
+    --gold:#ffd54a; --green:#2effa8; --border:rgba(140,120,255,.35);
+    --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+    --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;}
+  #scene{position:fixed;inset:0;}
+  #scene canvas{display:block;}
+  .hidden{display:none !important;}
+
+  /* ---------- écrans / panneaux ---------- */
+  .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    padding:calc(10px + var(--sat)) calc(10px + var(--sar)) calc(10px + var(--sab)) calc(10px + var(--sal));
+    overflow-y:auto;}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:20px;
+    box-shadow:0 18px 60px rgba(0,0,0,.65),0 0 42px rgba(255,46,136,.14) inset;
+    padding:20px 22px;width:min(560px,96vw);max-height:100%;overflow-y:auto;backdrop-filter:blur(8px);}
+  h1.title{margin:0;text-align:center;font-size:clamp(30px,7vw,46px);letter-spacing:.5px;line-height:1.05;
+    background:linear-gradient(92deg,#00e5ff,#7c4dff 45%,#ff2e88);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 10px rgba(124,77,255,.55));}
+  .subtitle{text-align:center;color:var(--muted);margin:6px 0 16px;font-size:15px;}
+  label.lbl{display:block;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:14px 0 6px;}
+  input[type=text]{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--border);
+    background:rgba(8,6,30,.85);color:var(--txt);font-size:17px;outline:none;}
+  input[type=text]:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(0,229,255,.25);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;}
+  .row>*{flex:1;}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:14px;color:var(--txt);
+    background:var(--panel2);border:1px solid var(--border);padding:13px 14px;font-size:16px;font-weight:700;
+    transition:transform .08s, box-shadow .15s, background .15s;touch-action:manipulation;}
+  button:active{transform:scale(.97);}
+  button:disabled{opacity:.45;cursor:default;transform:none;}
+  .btn-main{background:linear-gradient(92deg,#ff2e88,#7c4dff);border:none;font-size:18px;padding:15px;
+    box-shadow:0 8px 26px rgba(255,46,136,.4);}
+  .btn-cyan{background:linear-gradient(92deg,#0091ea,#00e5ff);color:#03222e;border:none;font-size:18px;padding:15px;
+    box-shadow:0 8px 26px rgba(0,229,255,.32);}
+  .cards{display:flex;gap:10px;}
+  .card{flex:1;text-align:center;padding:12px 6px;border-radius:14px;border:2px solid var(--border);
+    background:rgba(10,8,36,.7);cursor:pointer;user-select:none;transition:border-color .15s,background .15s;}
+  .card .ico{font-size:26px;display:block;}
+  .card .t{font-weight:800;font-size:15px;display:block;margin-top:2px;}
+  .card .d{font-size:12px;color:var(--muted);display:block;margin-top:2px;line-height:1.3;}
+  .card.selected{border-color:var(--accent);background:rgba(255,46,136,.14);box-shadow:0 0 18px rgba(255,46,136,.35);}
+  .seg{display:flex;gap:8px;}
+  .seg button{flex:1;padding:11px 6px;font-size:15px;}
+  .seg button.selected{border-color:var(--accent2);background:rgba(0,229,255,.16);box-shadow:0 0 14px rgba(0,229,255,.3);}
+  .balls{display:flex;gap:10px;justify-content:center;padding:4px 0;}
+  .ballpick{width:44px;height:44px;border-radius:50%;cursor:pointer;border:3px solid transparent;position:relative;
+    box-shadow:inset -8px -10px 16px rgba(0,0,0,.55),inset 6px 8px 12px rgba(255,255,255,.35),0 6px 14px rgba(0,0,0,.5);}
+  .ballpick.selected{border-color:#fff;transform:scale(1.14);}
+  .msg{min-height:22px;text-align:center;font-size:15px;margin-top:12px;color:var(--muted);}
+  .msg.error{color:#ff7a9c;} .msg.info{color:var(--accent2);}
+  .board{margin-top:16px;background:rgba(8,6,30,.6);border:1px solid var(--border);border-radius:14px;padding:12px 14px;}
+  .board h3{margin:0 0 8px;font-size:16px;}
+  .board table{width:100%;border-collapse:collapse;font-size:15px;}
+  .board td,.board th{padding:5px 6px;text-align:left;}
+  .board .num{text-align:right;font-variant-numeric:tabular-nums;}
+  .board .empty{color:var(--muted);font-size:14px;}
+  .howto{color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:14px;}
+  .howto b{color:var(--txt);}
+  .bigcode{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;color:var(--gold);
+    text-shadow:0 0 24px rgba(255,213,74,.5);margin:8px 0;}
+  .share{display:flex;gap:8px;}
+  .share input{flex:1;font-size:14px;padding:11px;}
+  .pulse{animation:pulse 1.4s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+  /* ---------- HUD partie ---------- */
+  #hud{position:fixed;inset:0;z-index:15;pointer-events:none;
+    padding:calc(8px + var(--sat)) calc(8px + var(--sar)) calc(8px + var(--sab)) calc(8px + var(--sal));
+    display:flex;flex-direction:column;justify-content:space-between;}
+  #hud button{pointer-events:auto;}
+  #topbar{display:flex;gap:8px;align-items:flex-start;}
+  #scoreboard{flex:1;background:rgba(10,8,36,.82);border:1px solid var(--border);border-radius:14px;
+    padding:7px 9px;backdrop-filter:blur(6px);overflow-x:auto;scrollbar-width:none;}
+  #scoreboard::-webkit-scrollbar{display:none;}
+  #scoreboard table{border-collapse:collapse;width:100%;min-width:340px;}
+  #scoreboard td,#scoreboard th{border:1px solid rgba(140,120,255,.28);text-align:center;padding:2px 3px;
+    font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  #scoreboard .pname{text-align:left;font-weight:800;font-size:14px;max-width:110px;overflow:hidden;text-overflow:ellipsis;}
+  #scoreboard .cum{font-weight:800;font-size:15px;color:var(--gold);}
+  #scoreboard .rolls{color:var(--muted);font-size:12.5px;letter-spacing:1px;}
+  #scoreboard th{color:var(--muted);font-size:11px;text-transform:uppercase;}
+  #scoreboard td.cur{background:rgba(255,46,136,.22);box-shadow:inset 0 0 0 2px var(--accent);}
+  #scoreboard tr.turn .pname{color:var(--green);}
+  .iconbtn{width:46px;height:46px;border-radius:13px;font-size:20px;padding:0;flex:none;
+    background:rgba(10,8,36,.82);backdrop-filter:blur(6px);}
+  #banner{align-self:center;text-align:center;font-weight:900;font-size:clamp(17px,4.4vw,26px);
+    text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 22px rgba(0,229,255,.45);padding:2px 14px;}
+  #controls{pointer-events:auto;background:rgba(10,8,36,.82);border:1px solid var(--border);border-radius:16px;
+    padding:10px 12px;backdrop-filter:blur(6px);width:min(640px,100%);align-self:center;}
+  #ctl-step{text-align:center;font-weight:800;font-size:16px;margin-bottom:8px;}
+  #ctl-step .hint{color:var(--muted);font-weight:600;font-size:13px;display:block;}
+  .ctlrow{display:flex;gap:10px;align-items:stretch;}
+  .arrowbtn{width:64px;font-size:26px;border-radius:14px;flex:none;}
+  #btn-action{flex:1;font-size:19px;padding:14px;border-radius:14px;position:relative;overflow:hidden;}
+  #powerwrap{height:20px;border-radius:10px;background:rgba(255,255,255,.1);border:1px solid var(--border);
+    margin-bottom:9px;overflow:hidden;position:relative;}
+  #powerfill{height:100%;width:0%;border-radius:10px;
+    background:linear-gradient(90deg,#2effa8,#ffd54a 65%,#ff2e55);}
+  #powerwrap .zone{position:absolute;top:0;bottom:0;left:62%;width:22%;background:rgba(255,255,255,.22);
+    border-left:2px dashed #fff;border-right:2px dashed #fff;}
+  #spinrow{display:flex;gap:8px;align-items:center;margin-bottom:9px;}
+  #spinrow .slbl{font-size:13px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;}
+  #spinrow button{flex:1;padding:10px 4px;font-size:15px;}
+  #spinrow button.selected{border-color:var(--gold);background:rgba(255,213,74,.16);box-shadow:0 0 12px rgba(255,213,74,.3);}
+
+  /* ---------- annonce géante ---------- */
+  #announce{position:fixed;inset:0;z-index:18;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  #announce span{font-size:clamp(52px,15vw,130px);font-weight:900;letter-spacing:2px;text-align:center;
+    background:linear-gradient(92deg,#ffd54a,#ff2e88);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 22px rgba(255,46,136,.65));animation:pop .55s cubic-bezier(.2,1.6,.4,1);}
+  #announce span.cyan{background:linear-gradient(92deg,#00e5ff,#2effa8);-webkit-background-clip:text;background-clip:text;}
+  @keyframes pop{0%{transform:scale(.3) rotate(-6deg);opacity:0}100%{transform:scale(1) rotate(-2deg);opacity:1}}
+
+  /* ---------- résultat ---------- */
+  .finalscore{display:flex;gap:12px;margin:14px 0;}
+  .fs{flex:1;text-align:center;background:rgba(8,6,30,.65);border:1px solid var(--border);border-radius:16px;padding:14px 8px;}
+  .fs .n{font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .fs .s{font-size:46px;font-weight:900;color:var(--gold);line-height:1.1;}
+  .fs.win{border-color:var(--gold);box-shadow:0 0 22px rgba(255,213,74,.35);}
+  #result-emoji{font-size:60px;text-align:center;}
+  #result-title{text-align:center;font-size:26px;margin:4px 0;}
+  #result-note{text-align:center;color:var(--muted);margin:6px 0 14px;line-height:1.5;}
+
+  @media (max-height:520px){ /* paysage téléphone */
+    .panel{padding:12px 16px;} h1.title{font-size:28px;} .subtitle{margin-bottom:8px;}
+    #controls{padding:7px 10px;} #ctl-step{font-size:14px;margin-bottom:5px;}
+    #btn-action{padding:10px;font-size:17px;} .arrowbtn{width:54px;}
+    #scoreboard td,#scoreboard th{font-size:11.5px;padding:1px 2px;}
+    #banner{font-size:17px;}
+  }
+  @media (max-width:560px){
+    #scoreboard table{min-width:0;}
+    #scoreboard td,#scoreboard th{font-size:11px;padding:1px 2px;}
+    #scoreboard .cum{font-size:12.5px;} #scoreboard .rolls{font-size:10.5px;}
+    #scoreboard .pname{max-width:52px;font-size:12px;}
+  }
+  @media (max-width:420px){
+    .card .d{display:none;} .card .t{font-size:13.5px;}
+  }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- ======== ACCUEIL ======== -->
+<div class="screen" id="screen-home">
+  <div class="panel">
+    <h1 class="title">🎳 BOWLING 3D</h1>
+    <p class="subtitle">1 contre 1 en ligne, en vraie 3D — strikes, spares et effets de fou !</p>
+
+    <label class="lbl" for="name">Ton pseudo</label>
+    <input type="text" id="name" maxlength="16" placeholder="Ex : Micka" autocomplete="off">
+
+    <label class="lbl">Couleur de ta boule</label>
+    <div class="balls" id="ballcolors"></div>
+
+    <label class="lbl">Mode de jeu</label>
+    <div class="cards" id="modecards">
+      <div class="card selected" id="mode-online" role="radio" aria-checked="true" tabindex="0">
+        <span class="ico">🌐</span><span class="t">En ligne 1v1</span>
+        <span class="d">Crée un salon, partage le lien, duel en direct</span>
+      </div>
+      <div class="card" id="mode-ai" role="radio" aria-checked="false" tabindex="0">
+        <span class="ico">🤖</span><span class="t">Solo vs IA</span>
+        <span class="d">Joue tout de suite contre l'ordinateur</span>
+      </div>
+      <div class="card" id="mode-local" role="radio" aria-checked="false" tabindex="0">
+        <span class="ico">👥</span><span class="t">2 joueurs</span>
+        <span class="d">À tour de rôle sur le même appareil</span>
+      </div>
+    </div>
+
+    <div id="ai-level-wrap" class="hidden">
+      <label class="lbl">Niveau de l'IA</label>
+      <div class="seg" id="ai-levels">
+        <button data-level="0">😊 Facile</button>
+        <button data-level="1" class="selected">😎 Moyen</button>
+        <button data-level="2">🔥 Pro</button>
+      </div>
+    </div>
+
+    <label class="lbl">Durée de la partie</label>
+    <div class="seg" id="frames-seg">
+      <button data-frames="5">⚡ Rapide · 5 manches</button>
+      <button data-frames="10" class="selected">🏆 Classique · 10 manches</button>
+    </div>
+
+    <div id="online-box">
+      <div style="height:16px"></div>
+      <button class="btn-main" id="btn-create" style="width:100%">🎳 Créer un salon et inviter un ami</button>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="joincode" maxlength="5" placeholder="Code du salon (5 lettres)" style="text-transform:uppercase;text-align:center;letter-spacing:3px;font-weight:800">
+        <button id="btn-join" style="flex:0 0 130px">Rejoindre</button>
+      </div>
+    </div>
+    <div id="solo-box" class="hidden">
+      <div style="height:16px"></div>
+      <button class="btn-cyan" id="btn-solo" style="width:100%">▶️ Commencer la partie</button>
+    </div>
+
+    <div class="msg" id="home-msg"></div>
+
+    <div class="board">
+      <h3 id="board-title">🏆 Classement</h3>
+      <div id="board-content"><div class="empty">Chargement…</div></div>
+    </div>
+
+    <p class="howto"><b>Comment jouer :</b> 1️⃣ place ta boule avec ◀ ▶ (ou glisse le doigt), 2️⃣ vise avec la flèche en pointillés et choisis ton <b>effet</b> (la boule courbe en fin de piste !), 3️⃣ maintiens le bouton <b>LANCER</b> pour charger la puissance et relâche dans la zone blanche. Vise la « poche » entre la quille 1 et la 3 pour le strike ! 🎯</p>
+  </div>
+</div>
+
+<!-- ======== SALON D'ATTENTE ======== -->
+<div class="screen hidden" id="screen-lobby">
+  <div class="panel" style="text-align:center">
+    <h1 class="title" style="font-size:32px">🎳 Ton salon</h1>
+    <p class="subtitle" id="lobby-sub">Envoie ce lien à ton adversaire : la partie démarre dès qu'il rejoint !</p>
+    <div class="bigcode" id="lobby-code">-----</div>
+    <div class="share">
+      <input type="text" id="share-url" readonly>
+      <button id="btn-copy" style="flex:0 0 120px">📋 Copier</button>
+    </div>
+    <p class="pulse" id="lobby-wait" style="font-size:17px;margin:18px 0 6px">⏳ En attente du 2<sup>e</sup> joueur…</p>
+    <div class="msg" id="lobby-msg"></div>
+    <button id="btn-lobby-cancel" style="margin-top:10px">Annuler</button>
+  </div>
+</div>
+
+<!-- ======== HUD PARTIE ======== -->
+<div id="hud" class="hidden">
+  <div>
+    <div id="topbar">
+      <div id="scoreboard"></div>
+      <button class="iconbtn" id="btn-mute" title="Son">🔊</button>
+      <button class="iconbtn" id="btn-quit" title="Quitter">✖</button>
+    </div>
+    <div id="banner"></div>
+  </div>
+  <div id="controls" class="hidden">
+    <div id="ctl-step">À toi de jouer !</div>
+    <div id="spinrow" class="hidden">
+      <span class="slbl">Effet</span>
+      <button data-spin="1">◀◀ Fort</button>
+      <button data-spin="0.5">◀ Léger</button>
+      <button data-spin="0" class="selected">● Aucun</button>
+      <button data-spin="-0.5">Léger ▶</button>
+      <button data-spin="-1">Fort ▶▶</button>
+    </div>
+    <div id="powerwrap" class="hidden"><div class="zone"></div><div id="powerfill"></div></div>
+    <div class="ctlrow">
+      <button class="arrowbtn" id="btn-left">◀</button>
+      <button id="btn-action" class="btn-main">Valider la position ✔</button>
+      <button class="arrowbtn" id="btn-right">▶</button>
+    </div>
+  </div>
+</div>
+
+<div id="announce" class="hidden"><span id="announce-txt">STRIKE !</span></div>
+
+<!-- ======== RÉSULTAT ======== -->
+<div class="screen hidden" id="screen-result">
+  <div class="panel">
+    <div id="result-emoji">🏆</div>
+    <h2 id="result-title">Victoire !</h2>
+    <div class="finalscore">
+      <div class="fs" id="fs-1"><div class="n" id="fsn-1">Joueur 1</div><div class="s" id="fss-1">0</div></div>
+      <div class="fs" id="fs-2"><div class="n" id="fsn-2">Joueur 2</div><div class="s" id="fss-2">0</div></div>
+    </div>
+    <p id="result-note"></p>
+    <div class="row">
+      <button class="btn-main" id="btn-rematch">🔁 Revanche</button>
+      <button id="btn-home">🏠 Accueil</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   BOWLING-CORE-START — physique + scoring purs (aucun DOM,
+   testable sous Node par extraction). Unités : mètres/secondes.
+   Axe z : de la ligne de faute (0) vers les quilles (~18,3).
+   Axe x : latéral, 0 = centre de la piste, + = droite.
+   ============================================================ */
+const BOWL = {
+  LANE_HALF: 0.53,        // demi-largeur de piste
+  GUTTER_X: 0.64,         // centre de la gouttière
+  BALL_R: 0.108,
+  PIN_R: 0.060,
+  HEAD_Z: 18.29,          // quille de tête (n°1)
+  PIN_DX: 0.3048,         // écart latéral entre quilles
+  PIN_DZ: 0.2639,         // écart entre rangées
+  BALL_MASS: 6.0,
+  PIN_MASS: 1.55,
+  DT: 1 / 240,            // pas fixe déterministe
+};
+// Positions des 10 quilles (index 0 = quille n°1)
+const PIN_POS = (() => {
+  const rows = [[0], [-0.5, 0.5], [-1, 0, 1], [-1.5, -0.5, 0.5, 1.5]];
+  const out = [];
+  rows.forEach((row, r) => row.forEach((fx) => out.push({ x: fx * BOWL.PIN_DX, z: BOWL.HEAD_Z + r * BOWL.PIN_DZ })));
+  return out;
+})();
+
+function gripAt(z) { // l'huile rend la piste glissante au début, l'effet accroche en fin de piste
+  const t = Math.min(1, Math.max(0, (z - 10.5) / 5.5));
+  return 0.12 + 0.88 * t * t * (3 - 2 * t);
+}
+
+/* Crée une simulation de lancer.
+   params : {x0, angle (rad, + = vers la droite), speed (m/s), spin (-1..1, + = effet vers la gauche)}
+   mask : tableau de 10 booléens (quilles debout au départ) */
+function createThrowSim(params, mask) {
+  const speed = Math.min(12, Math.max(4, params.speed));
+  const ball = {
+    x: Math.min(0.48, Math.max(-0.48, params.x0)), z: 0.4,
+    vx: Math.sin(params.angle) * speed, vz: Math.cos(params.angle) * speed,
+    spin: Math.min(1, Math.max(-1, params.spin || 0)),
+    gutter: 0, // 0 = sur la piste, -1/+1 = gouttière gauche/droite
+    done: false,
+  };
+  const pins = PIN_POS.map((p, i) => ({
+    i, x: p.x, z: p.z, ox: p.x, oz: p.z, vx: 0, vz: 0,
+    standing: !!mask[i], down: false, wobble: 0, fallDir: 0, fallT: 0, gone: false,
+  }));
+  const sim = { ball, pins, t: 0, events: [], finished: false };
+  sim.step = function () {
+    if (sim.finished) return;
+    const dt = BOWL.DT;
+    sim.t += dt;
+    const b = ball;
+    if (!b.done) {
+      if (!b.gutter) {
+        // effet (hook) : accélération latérale quand la piste accroche
+        b.vx += -b.spin * 2.1 * gripAt(b.z) * dt;
+        // frottement de roulement
+        const fr = 0.32 * dt;
+        b.vz = Math.max(0, b.vz - fr);
+        if (Math.abs(b.x) > BOWL.LANE_HALF && b.z < BOWL.HEAD_Z + 0.3) {
+          b.gutter = b.x > 0 ? 1 : -1;
+          sim.events.push({ type: "gutter", t: sim.t });
+        }
+      } else {
+        b.x += (b.gutter * BOWL.GUTTER_X - b.x) * Math.min(1, dt * 14);
+        b.vx = 0;
+        b.vz = Math.max(0, b.vz - 0.5 * dt);
+      }
+      b.x += b.vx * dt;
+      b.z += b.vz * dt;
+      if (b.z > 20.4 || b.vz <= 0.05) b.done = true;
+    }
+    // collisions boule -> quilles
+    if (!b.done && !b.gutter && b.z > BOWL.HEAD_Z - 1.2) {
+      for (const p of pins) {
+        if (!p.standing && !p.down) continue;
+        if (p.gone) continue;
+        const dx = p.x - b.x, dz = p.z - b.z;
+        const rr = BOWL.BALL_R + BOWL.PIN_R;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr && d2 > 1e-9) {
+          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+          const rvn = (p.vx - b.vx) * nx + (p.vz - b.vz) * nz;
+          if (rvn < 0) {
+            const e = 0.62;
+            const j = -(1 + e) * rvn / (1 / BOWL.BALL_MASS + 1 / BOWL.PIN_MASS);
+            p.vx += j / BOWL.PIN_MASS * nx;
+            p.vz += j / BOWL.PIN_MASS * nz;
+            b.vx -= j / BOWL.BALL_MASS * nx;
+            b.vz -= j / BOWL.BALL_MASS * nz;
+            knockPin(sim, p, Math.abs(rvn));
+            sim.events.push({ type: "pinHit", t: sim.t, strength: Math.min(1, Math.abs(rvn) / 7) });
+          }
+          // séparation
+          const push = (rr - d) / 2;
+          p.x += nx * push; p.z += nz * push;
+          b.x -= nx * push * 0.4; b.z -= nz * push * 0.4;
+        }
+      }
+    }
+    // quilles : mouvement, collisions entre elles, murs, coussin arrière
+    for (const p of pins) {
+      if (p.gone || (!p.standing && !p.down)) continue;
+      const sp = Math.hypot(p.vx, p.vz);
+      if (sp > 0) {
+        const dec = (p.down ? 1.05 : 2.6) * dt;
+        const ns = Math.max(0, sp - dec);
+        p.vx *= ns / sp; p.vz *= ns / sp;
+        p.x += p.vx * dt; p.z += p.vz * dt;
+        if (p.z > 19.85) { p.z = 19.85; p.vz = -Math.abs(p.vz) * 0.58; } // coussin : rebond !
+        if (p.x > 0.88) { p.x = 0.88; p.vx = -Math.abs(p.vx) * 0.62; }
+        if (p.x < -0.88) { p.x = -0.88; p.vx = Math.abs(p.vx) * 0.62; }
+        if (p.z < BOWL.HEAD_Z - 0.55) { p.z = BOWL.HEAD_Z - 0.55; p.vz = Math.abs(p.vz) * 0.4; }
+      }
+      if (p.down && p.fallT < 1) p.fallT = Math.min(1, p.fallT + dt * 3.2);
+      if (p.wobble > 0) p.wobble = Math.max(0, p.wobble - dt * 1.6);
+    }
+    for (let a = 0; a < 10; a++) {
+      const pa = pins[a];
+      if (pa.gone || (!pa.standing && !pa.down)) continue;
+      for (let c = a + 1; c < 10; c++) {
+        const pc = pins[c];
+        if (pc.gone || (!pc.standing && !pc.down)) continue;
+        const dx = pc.x - pa.x, dz = pc.z - pa.z;
+        const rr = BOWL.PIN_R * 2.18;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < rr * rr && d2 > 1e-9) {
+          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+          const rvn = (pc.vx - pa.vx) * nx + (pc.vz - pa.vz) * nz;
+          if (rvn < 0) {
+            const e = 0.62;
+            const j = -(1 + e) * rvn / 2; // masses égales
+            pa.vx -= j * nx; pa.vz -= j * nz;
+            pc.vx += j * nx; pc.vz += j * nz;
+            knockPin(sim, pa, Math.abs(rvn) * 0.8);
+            knockPin(sim, pc, Math.abs(rvn) * 0.8);
+            if (Math.abs(rvn) > 0.7) sim.events.push({ type: "pinHit", t: sim.t, strength: Math.min(0.7, Math.abs(rvn) / 8) });
+          }
+          const push = (rr - d) / 2;
+          pa.x -= nx * push; pa.z -= nz * push;
+          pc.x += nx * push; pc.z += nz * push;
+        }
+      }
+    }
+    // fin : boule partie et quilles immobiles
+    const pinsMoving = pins.some((p) => !p.gone && (p.standing || p.down) && Math.hypot(p.vx, p.vz) > 0.12);
+    if ((b.done || b.z > 19.9) && !pinsMoving && sim.t > 0.5) sim.finished = true;
+    if (sim.t > 7) sim.finished = true;
+  };
+  function knockPin(s, p, impact) {
+    if (!p.standing) return;
+    const sp = Math.hypot(p.vx, p.vz);
+    if (sp > 0.44 || impact > 2.0) {
+      p.standing = false; p.down = true; p.fallT = 0;
+      p.fallDir = Math.atan2(p.vx, p.vz); // direction de chute (pour l'animation)
+      s.events.push({ type: "pinDown", t: s.t, pin: p.i });
+    } else if (sp > 0.12) {
+      p.wobble = Math.min(1, sp * 1.6); // elle tremble mais tient !
+      p.vx *= 0.25; p.vz *= 0.25;
+      p.x = p.ox; p.z = p.oz;
+    }
+  }
+  sim.result = function () {
+    const fallen = pins.map((p) => p.down);
+    return { fallen, pinsDown: fallen.filter(Boolean).length, gutter: ball.gutter !== 0 };
+  };
+  return sim;
+}
+function simulateThrow(params, mask) {
+  const sim = createThrowSim(params, mask);
+  let guard = 0;
+  while (!sim.finished && guard++ < 240 * 8) sim.step();
+  return sim.result();
+}
+/* Trajectoire de visée (sans quilles) : points {x,z} jusqu'aux quilles */
+function aimPath(params) {
+  const speed = Math.min(12, Math.max(4, params.speed));
+  let x = params.x0, z = 0.4, vx = Math.sin(params.angle) * speed, vz = Math.cos(params.angle) * speed;
+  const pts = [{ x, z }];
+  const dt = 1 / 120;
+  for (let i = 0; i < 120 * 4 && z < BOWL.HEAD_Z + 0.9; i++) {
+    if (Math.abs(x) <= BOWL.LANE_HALF) vx += -(params.spin || 0) * 2.1 * gripAt(z) * dt;
+    else { x += (Math.sign(x) * BOWL.GUTTER_X - x) * Math.min(1, dt * 14); vx = 0; }
+    vz = Math.max(0, vz - 0.32 * dt);
+    x += vx * dt; z += vz * dt;
+    if (i % 4 === 0) pts.push({ x, z });
+  }
+  pts.push({ x, z });
+  return pts;
+}
+
+/* ---------- Scoring bowling (5 ou 10 manches) ---------- */
+/* rolls : tableau des quilles tombées à chaque boule d'un joueur.
+   Retourne les cumuls par manche (null si pas encore calculable) et le total connu. */
+function computeScores(rolls, totalFrames) {
+  const cumulative = [];
+  let idx = 0, total = 0, complete = true;
+  for (let f = 0; f < totalFrames; f++) {
+    const last = f === totalFrames - 1;
+    if (idx >= rolls.length) { cumulative.push(null); complete = false; continue; }
+    let frameScore = null;
+    if (!last) {
+      if (rolls[idx] === 10) { // strike
+        if (idx + 2 < rolls.length) frameScore = 10 + rolls[idx + 1] + rolls[idx + 2];
+        idx += 1;
+      } else if (idx + 1 < rolls.length) {
+        if (rolls[idx] + rolls[idx + 1] === 10) { // spare
+          if (idx + 2 < rolls.length) frameScore = 10 + rolls[idx + 2];
+        } else frameScore = rolls[idx] + rolls[idx + 1];
+        idx += 2;
+      } else { idx += 1; }
+    } else {
+      const rest = rolls.slice(idx);
+      const need = (rest[0] === 10 || (rest.length > 1 && rest[0] + rest[1] === 10)) ? 3 : 2;
+      if (rest.length >= need) frameScore = rest.slice(0, need).reduce((a, b) => a + b, 0);
+      idx += rest.length;
+    }
+    if (frameScore === null) { cumulative.push(null); complete = false; }
+    else { total += frameScore; cumulative.push(total); }
+  }
+  return { cumulative, total: cumulative.filter((c) => c !== null).pop() || 0, complete };
+}
+/* État d'un joueur dans sa manche courante, d'après ses boules déjà lancées.
+   Retourne {frame (0-based), ballInFrame, standing (quilles à viser), freshRack, done} */
+function playerFrameState(rolls, totalFrames) {
+  let idx = 0;
+  for (let f = 0; f < totalFrames; f++) {
+    const last = f === totalFrames - 1;
+    const r = rolls.slice(idx);
+    if (!last) {
+      if (r.length === 0) return { frame: f, ballInFrame: 0, standing: 10, freshRack: true, done: false };
+      if (r[0] === 10) { idx += 1; continue; }
+      if (r.length === 1) return { frame: f, ballInFrame: 1, standing: 10 - r[0], freshRack: false, done: false };
+      idx += 2;
+    } else {
+      if (r.length === 0) return { frame: f, ballInFrame: 0, standing: 10, freshRack: true, done: false };
+      if (r.length === 1) {
+        if (r[0] === 10) return { frame: f, ballInFrame: 1, standing: 10, freshRack: true, done: false };
+        return { frame: f, ballInFrame: 1, standing: 10 - r[0], freshRack: false, done: false };
+      }
+      if (r.length === 2) {
+        if (r[0] === 10) {
+          if (r[1] === 10) return { frame: f, ballInFrame: 2, standing: 10, freshRack: true, done: false };
+          return { frame: f, ballInFrame: 2, standing: 10 - r[1], freshRack: false, done: false };
+        }
+        if (r[0] + r[1] === 10) return { frame: f, ballInFrame: 2, standing: 10, freshRack: true, done: false };
+        return { frame: totalFrames - 1, ballInFrame: 2, standing: 0, freshRack: false, done: true };
+      }
+      return { frame: totalFrames - 1, ballInFrame: 3, standing: 0, freshRack: false, done: true };
+    }
+  }
+  return { frame: totalFrames - 1, ballInFrame: 0, standing: 0, freshRack: false, done: true };
+}
+/* À qui le tour ? Les joueurs alternent manche par manche. */
+function currentTurn(rollsA, rollsB, totalFrames) {
+  const a = playerFrameState(rollsA, totalFrames);
+  const b = playerFrameState(rollsB, totalFrames);
+  if (a.done && b.done) return { over: true, player: -1, state: null };
+  if (!a.done && (b.done || a.frame <= b.frame)) return { over: false, player: 0, state: a };
+  return { over: false, player: 1, state: b };
+}
+/* Marques d'affichage par manche : [["X"],["7","/"],...] */
+function frameMarks(rolls, totalFrames) {
+  const out = [];
+  let idx = 0;
+  const sym = (n) => n === 0 ? "–" : String(n);
+  for (let f = 0; f < totalFrames; f++) {
+    const last = f === totalFrames - 1;
+    const r = rolls.slice(idx);
+    if (!last) {
+      if (r.length === 0) out.push([]);
+      else if (r[0] === 10) { out.push(["", "X"]); idx += 1; }
+      else if (r.length === 1) { out.push([sym(r[0])]); idx += 1; }
+      else { out.push([sym(r[0]), r[0] + r[1] === 10 ? "/" : sym(r[1])]); idx += 2; }
+    } else {
+      const m = [];
+      if (r.length > 0) m.push(r[0] === 10 ? "X" : sym(r[0]));
+      if (r.length > 1) {
+        if (r[0] !== 10 && r[0] + r[1] === 10) m.push("/");
+        else m.push(r[1] === 10 ? "X" : sym(r[1]));
+      }
+      if (r.length > 2) {
+        if (r[0] === 10 && r[1] !== 10 && r[1] + r[2] === 10 && r[2] !== 0) m.push("/");
+        else m.push(r[2] === 10 ? "X" : sym(r[2]));
+      }
+      out.push(m);
+      idx += r.length;
+    }
+  }
+  return out;
+}
+/* BOWLING-CORE-END */
+
+/* ============================================================
+   Configuration Supabase (valeurs publiques, destinées au navigateur —
+   mêmes que le jeu Basket 1v1, projet « concoursdepieds »)
+   ============================================================ */
+const SUPABASE_URL = "https://lowfjxdxyfdbwzcguiiz.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_wge86RdWOT1Yzudysk503Q_LqUT_ee-";
+let supabaseClient = null;
+try {
+  if (window.supabase) supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+} catch (e) { supabaseClient = null; }
+const ONLINE = !!supabaseClient;
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function cleanName(s) { return String(s || "").replace(/[<>&"']/g, "").trim().slice(0, 16); }
+function makeCode() {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let c = ""; for (let i = 0; i < 5; i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+const clientId = "c" + Math.random().toString(36).slice(2, 10);
+
+const BALL_COLORS = [
+  { name: "Violet cosmique", base: "#6a1fd0", dark: "#2a065e", light: "#c39bff" },
+  { name: "Rouge feu", base: "#d81f3c", dark: "#5e0616", light: "#ff9db0" },
+  { name: "Bleu électrique", base: "#1565d8", dark: "#062a5e", light: "#9fd0ff" },
+  { name: "Émeraude", base: "#0aa06e", dark: "#04402c", light: "#9fffd9" },
+  { name: "Or", base: "#d89a15", dark: "#5e3d06", light: "#ffe29f" },
+  { name: "Rose néon", base: "#e0218a", dark: "#5e0640", light: "#ffb3dd" },
+  { name: "Noir carbone", base: "#2b2b38", dark: "#0a0a12", light: "#9a9ab8" },
+  { name: "Turquoise", base: "#0aa6b8", dark: "#04414a", light: "#a5f3ff" },
+];
+
+/* ================= État global ================= */
+const state = {
+  screen: "home",           // home | lobby | game | result
+  mode: "online",           // online | ai | local
+  aiLevel: 1,
+  totalFrames: 10,
+  myName: "", myColor: 0,
+  roomCode: null, isHost: false, mySlot: 1, channel: null,
+  players: [],              // [{name, color, clientId}]
+  rolls: [[], []],          // quilles par boule, par joueur
+  mask: Array(10).fill(true),
+  phase: "idle",            // idle | position | aim | power | rolling | settling | ai-think
+  aim: { x0: 0.18, angle: 0, spin: 0, power: 0 },
+  throwSeq: 0, pendingResult: null, simDone: false,
+  matchId: null, resultSaved: false, rematchVotes: new Set(),
+  opponentGone: false, starting: false,
+  muted: localStorage.getItem("bowling1v1-muted") === "1",
+};
+
+/* ================= Sons synthétisés (WebAudio) ================= */
+let AC = null, rollGain = null, rollSrc = null;
+function audio() {
+  if (!AC) {
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  }
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function noiseBuffer(ac, dur) {
+  const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return buf;
+}
+function sfxClick() {
+  if (state.muted || !audio()) return;
+  const ac = AC, o = ac.createOscillator(), g = ac.createGain();
+  o.type = "triangle"; o.frequency.value = 880;
+  g.gain.setValueAtTime(0.08, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.09);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.1);
+}
+function sfxRollStart() {
+  if (state.muted || !audio() || rollSrc) return;
+  const ac = AC;
+  rollSrc = ac.createBufferSource(); rollSrc.buffer = noiseBuffer(ac, 2); rollSrc.loop = true;
+  const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 320;
+  rollGain = ac.createGain(); rollGain.gain.value = 0;
+  rollSrc.connect(f).connect(rollGain).connect(ac.destination);
+  rollSrc.start();
+}
+function sfxRollLevel(v) { if (rollGain && AC) rollGain.gain.setTargetAtTime(clamp(v, 0, 0.22), AC.currentTime, 0.08); }
+function sfxRollStop() {
+  if (rollSrc) { try { rollSrc.stop(); } catch (e) {} rollSrc = null; rollGain = null; }
+}
+function sfxPinCrash(strength) {
+  if (state.muted || !audio()) return;
+  const ac = AC, t = ac.currentTime;
+  const src = ac.createBufferSource(); src.buffer = noiseBuffer(ac, 0.35);
+  const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1800 + Math.random() * 900; f.Q.value = 0.7;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.12 + strength * 0.5, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+  src.connect(f).connect(g).connect(ac.destination); src.start();
+  for (let i = 0; i < 3; i++) { // claquements de quilles
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = "square"; o.frequency.value = 900 + Math.random() * 1400;
+    const tt = t + Math.random() * 0.12;
+    og.gain.setValueAtTime(0.05 + strength * 0.08, tt);
+    og.gain.exponentialRampToValueAtTime(0.001, tt + 0.06);
+    o.connect(og).connect(ac.destination); o.start(tt); o.stop(tt + 0.08);
+  }
+}
+function sfxJingle(notes, type) {
+  if (state.muted || !audio()) return;
+  const ac = AC;
+  notes.forEach((fq, i) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type || "triangle"; o.frequency.value = fq;
+    const t = ac.currentTime + i * 0.13;
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.45);
+  });
+}
+const sfxStrike = () => sfxJingle([523, 659, 784, 1047, 1319]);
+const sfxSpare = () => sfxJingle([523, 659, 784]);
+const sfxGutter = () => sfxJingle([392, 330, 262], "sawtooth");
+
+/* ============================================================
+   Scène 3D (Three.js) — salle de bowling néon
+   ============================================================ */
+let renderer, scene, camera, clock;
+let ballMesh, ballHoles, pinGroups = [], sweepBar, aimLine, aimRing, confetti, confettiData;
+let screenCanvas, screenCtx, screenTex;
+let camPos = new THREE.Vector3(0, 2.2, -5.2), camLook = new THREE.Vector3(0, 0.4, 8);
+let camMode = "menu"; // menu | aim | follow | pins | result
+let quality = 2, fpsAcc = 0, fpsN = 0, fpsTimer = 0;
+const pinAnim = { mode: "none", t: 0 }; // reset / sweep animations
+
+function woodTexture(w, h, base, dark, light, planks, arrows) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  const pw = w / planks;
+  for (let i = 0; i < planks; i++) {
+    const shade = 0.88 + ((i * 37) % 10) / 10 * 0.24;
+    g.fillStyle = shadeColor(base, shade);
+    g.fillRect(i * pw, 0, pw, h);
+    // veines du bois
+    g.strokeStyle = dark; g.globalAlpha = 0.16;
+    for (let v = 0; v < 7; v++) {
+      g.beginPath();
+      let x = i * pw + Math.random() * pw;
+      g.moveTo(x, 0);
+      for (let y = 0; y <= h; y += h / 8) g.lineTo(x + Math.sin(y * 0.01 + v) * 2.2, y);
+      g.lineWidth = 1; g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = "rgba(60,30,5,.55)"; g.fillRect(i * pw, 0, 1.4, h);
+  }
+  if (arrows) { // flèches et points de visée classiques
+    g.fillStyle = "rgba(90,45,10,.85)";
+    const arrowY = h * 0.78; // près du joueur (v inversé selon orientation)
+    [-0.36, -0.24, -0.12, 0, 0.12, 0.24, 0.36].forEach((fx, i) => {
+      const x = w / 2 + fx * w, len = (i === 3 ? 90 : 62) * (h / 2048);
+      g.beginPath();
+      g.moveTo(x, arrowY - len); g.lineTo(x - 7, arrowY); g.lineTo(x + 7, arrowY);
+      g.closePath(); g.fill();
+    });
+    [-0.3, -0.15, 0, 0.15, 0.3].forEach((fx) => {
+      g.beginPath(); g.arc(w / 2 + fx * w, h * 0.93, 5, 0, 7); g.fill();
+    });
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  tex.anisotropy = 8;
+  return tex;
+}
+function shadeColor(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = clamp(Math.round((n >> 16) * f), 0, 255), g = clamp(Math.round(((n >> 8) & 255) * f), 0, 255), b = clamp(Math.round((n & 255) * f), 0, 255);
+  return "rgb(" + r + "," + g + "," + b + ")";
+}
+function ballTexture(col) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = col.base; g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 46; i++) { // marbrures
+    g.strokeStyle = i % 3 ? col.dark : col.light;
+    g.globalAlpha = 0.16 + Math.random() * 0.3;
+    g.lineWidth = 3 + Math.random() * 15;
+    g.beginPath();
+    const y = Math.random() * 256;
+    g.moveTo(-20, y);
+    g.bezierCurveTo(150, y + (Math.random() - 0.5) * 160, 350, y + (Math.random() - 0.5) * 160, 532, y + (Math.random() - 0.5) * 90);
+    g.stroke();
+  }
+  g.globalAlpha = 0.9; g.fillStyle = "#ffffff";
+  for (let i = 0; i < 260; i++) { g.globalAlpha = Math.random() * 0.55; g.fillRect(Math.random() * 512, Math.random() * 256, 1.6, 1.6); }
+  g.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+function neonSignTexture() {
+  const c = document.createElement("canvas"); c.width = 2048; c.height = 512;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, "#160b3d"); grad.addColorStop(1, "#070318");
+  g.fillStyle = grad; g.fillRect(0, 0, 2048, 512);
+  // étoiles
+  g.fillStyle = "#fff";
+  for (let i = 0; i < 220; i++) { g.globalAlpha = Math.random() * 0.8; g.fillRect(Math.random() * 2048, Math.random() * 512, 2.4, 2.4); }
+  g.globalAlpha = 1;
+  g.textAlign = "center";
+  g.font = "900 190px 'Segoe UI', Arial, sans-serif";
+  g.shadowColor = "#ff2e88"; g.shadowBlur = 55;
+  g.strokeStyle = "#ff5aa5"; g.lineWidth = 5;
+  g.strokeText("BOWLING", 1024, 225);
+  g.shadowColor = "#00e5ff"; g.shadowBlur = 45;
+  g.strokeStyle = "#7df3ff";
+  g.font = "900 150px 'Segoe UI', Arial, sans-serif";
+  g.strokeText("★ 1 CONTRE 1 ★", 1024, 415);
+  g.shadowBlur = 0;
+  const tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+function makePinMesh(pinGeo, pinMat, ringMat) {
+  const grp = new THREE.Group();
+  const body = new THREE.Mesh(pinGeo, pinMat);
+  body.castShadow = true;
+  grp.add(body);
+  [0.205, 0.228].forEach((y) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0315, 0.0062, 10, 28), ringMat);
+    ring.rotation.x = Math.PI / 2; ring.position.y = y;
+    grp.add(ring);
+  });
+  return grp;
+}
+
+function initScene() {
+  const container = $("scene");
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  container.appendChild(renderer.domElement);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x07051a);
+  scene.fog = new THREE.Fog(0x0a0624, 16, 42);
+  camera = new THREE.PerspectiveCamera(58, 1, 0.1, 90);
+  camera.position.copy(camPos);
+  clock = new THREE.Clock();
+
+  // Environnement pour les reflets (dégradé néon)
+  try {
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x141038);
+    const mk = (color, x, y, z, w, h) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+      m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m);
+    };
+    mk(0xffffff, 0, 8, 0, 14, 6); mk(0xff2e88, -9, 3, 2, 8, 3);
+    mk(0x00e5ff, 9, 3, 2, 8, 3); mk(0x7c4dff, 0, 3, -10, 12, 4); mk(0xffd54a, 0, 2, 10, 8, 2);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(envScene, 0.02).texture;
+  } catch (e) { /* reflets optionnels */ }
+
+  // ---- Éclairages ----
+  scene.add(new THREE.HemisphereLight(0x8a7dff, 0x140a2e, 0.55));
+  const key = new THREE.SpotLight(0xfff2dd, 1.25, 40, 0.62, 0.45, 0.6);
+  key.position.set(0, 6.4, 3.5);
+  key.target.position.set(0, 0, 11);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.bias = -0.0004;
+  scene.add(key, key.target);
+  const pinSpot = new THREE.SpotLight(0xffffff, 1.5, 26, 0.5, 0.5, 0.7);
+  pinSpot.position.set(0, 5.6, 14.5);
+  pinSpot.target.position.set(0, 0, 18.7);
+  pinSpot.castShadow = true;
+  pinSpot.shadow.mapSize.set(1024, 1024);
+  pinSpot.shadow.bias = -0.0004;
+  scene.add(pinSpot, pinSpot.target);
+  const magenta = new THREE.PointLight(0xff2e88, 0.55, 22); magenta.position.set(-4.4, 3.4, 9); scene.add(magenta);
+  const cyan = new THREE.PointLight(0x00e5ff, 0.55, 22); cyan.position.set(4.4, 3.4, 9); scene.add(cyan);
+  const violet = new THREE.PointLight(0x7c4dff, 0.7, 20); violet.position.set(0, 4.2, -3); scene.add(violet);
+
+  // ---- Matériaux ----
+  const laneTex = woodTexture(512, 2048, "#d9a55c", "#8a5a1e", "#f2cd8f", 39, true);
+  const laneMat = new THREE.MeshPhysicalMaterial({
+    map: laneTex, roughness: 0.14, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.85,
+  });
+  const sideLaneMat = new THREE.MeshPhysicalMaterial({
+    map: laneTex, roughness: 0.3, metalness: 0, clearcoat: 0.5, color: 0x9a8fb8, envMapIntensity: 0.35,
+  });
+  const approachTex = woodTexture(512, 512, "#a8743c", "#5e3a12", "#c99a5c", 24, false);
+  const approachMat = new THREE.MeshPhysicalMaterial({ map: approachTex, roughness: 0.32, clearcoat: 0.6, envMapIntensity: 0.4 });
+  const gutterMat = new THREE.MeshPhysicalMaterial({ color: 0x23233d, roughness: 0.25, metalness: 0.55, clearcoat: 0.8, envMapIntensity: 0.7 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x1a1440, roughness: 0.5, metalness: 0.3 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0d0a26, roughness: 0.9 });
+
+  const LANE_Z0 = -0.2, LANE_Z1 = 19.95, laneLen = LANE_Z1 - LANE_Z0, laneCz = (LANE_Z0 + LANE_Z1) / 2;
+  function buildLane(cx, mat, withGutters) {
+    const lane = new THREE.Mesh(new THREE.BoxGeometry(BOWL.LANE_HALF * 2, 0.06, laneLen), mat);
+    lane.position.set(cx, -0.03, laneCz);
+    lane.receiveShadow = true;
+    scene.add(lane);
+    if (withGutters) {
+      [-1, 1].forEach((s) => {
+        const gut = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.115, 0.115, laneLen, 18, 1, true, 0, Math.PI), gutterMat);
+        gut.rotation.z = Math.PI / 2; gut.rotation.y = Math.PI / 2;
+        gut.position.set(cx + s * BOWL.GUTTER_X, -0.012, laneCz);
+        gut.material.side = THREE.DoubleSide;
+        scene.add(gut);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, laneLen), capMat);
+        cap.position.set(cx + s * 0.86, -0.005, laneCz);
+        scene.add(cap);
+        // liseré néon le long de la gouttière
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, laneLen),
+          new THREE.MeshBasicMaterial({ color: s < 0 ? 0xff2e88 : 0x00e5ff }));
+        strip.position.set(cx + s * 0.775, 0.008, laneCz);
+        scene.add(strip);
+      });
+    }
+  }
+  buildLane(0, laneMat, true);
+  buildLane(-1.71, sideLaneMat, true);
+  buildLane(1.71, sideLaneMat, true);
+  buildLane(-3.42, sideLaneMat, false);
+  buildLane(3.42, sideLaneMat, false);
+
+  // Zone d'approche + ligne de faute
+  const approach = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.06, 4.6), approachMat);
+  approach.position.set(0, -0.032, -2.5);
+  approach.receiveShadow = true;
+  scene.add(approach);
+  const foul = new THREE.Mesh(new THREE.BoxGeometry(BOWL.LANE_HALF * 2, 0.012, 0.05),
+    new THREE.MeshBasicMaterial({ color: 0xff2244 }));
+  foul.position.set(0, 0.004, 0);
+  scene.add(foul);
+  // Reflet poli factice au centre de la piste
+  const sheenC = document.createElement("canvas"); sheenC.width = 128; sheenC.height = 256;
+  const sg = sheenC.getContext("2d");
+  const sgrad = sg.createLinearGradient(0, 0, 128, 0);
+  sgrad.addColorStop(0, "rgba(255,255,255,0)"); sgrad.addColorStop(0.5, "rgba(255,255,255,.30)"); sgrad.addColorStop(1, "rgba(255,255,255,0)");
+  sg.fillStyle = sgrad; sg.fillRect(0, 0, 128, 256);
+  const sheen = new THREE.Mesh(new THREE.PlaneGeometry(0.75, laneLen),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sheenC), transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+  sheen.rotation.x = -Math.PI / 2;
+  sheen.position.set(0, 0.006, laneCz);
+  scene.add(sheen);
+
+  // ---- Fond : fosse, machine à quilles, enseigne néon, écrans ----
+  const pit = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.1, 1.4), darkMat);
+  pit.position.set(0, -0.28, 20.3);
+  scene.add(pit);
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.85, 0.18),
+    new THREE.MeshStandardMaterial({ color: 0x160b3d, roughness: 0.65 }));
+  cushion.position.set(0, 0.42, 20.05);
+  scene.add(cushion);
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.75, 1.5),
+    new THREE.MeshStandardMaterial({ color: 0x100830, roughness: 0.45, metalness: 0.4 }));
+  housing.position.set(0, 1.32, 19.15);
+  scene.add(housing);
+  const housingStrip = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.05, 0.05),
+    new THREE.MeshBasicMaterial({ color: 0xff2e88 }));
+  housingStrip.position.set(0, 0.98, 18.42);
+  scene.add(housingStrip);
+  sweepBar = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.34, 0.05),
+    new THREE.MeshPhysicalMaterial({ color: 0x2c1e6e, roughness: 0.3, clearcoat: 0.7, envMapIntensity: 0.6 }));
+  sweepBar.position.set(0, 1.05, 18.05);
+  scene.add(sweepBar);
+
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.45),
+    new THREE.MeshBasicMaterial({ map: neonSignTexture() }));
+  sign.position.set(0, 3.78, 20.9);
+  sign.rotation.y = Math.PI;
+  scene.add(sign);
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(14, 7), darkMat);
+  backWall.position.set(0, 2.6, 21.1); backWall.rotation.y = Math.PI;
+  scene.add(backWall);
+
+  // Écrans de score au-dessus des pistes
+  screenCanvas = document.createElement("canvas"); screenCanvas.width = 1024; screenCanvas.height = 320;
+  screenCtx = screenCanvas.getContext("2d");
+  screenTex = new THREE.CanvasTexture(screenCanvas);
+  screenTex.encoding = THREE.sRGBEncoding;
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
+  [-1.71, 0, 1.71].forEach((cx) => {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.56, 0.07),
+      new THREE.MeshStandardMaterial({ color: 0x0a0a18, roughness: 0.4, metalness: 0.5 }));
+    frame.position.set(cx, 2.28, 17.6);
+    frame.rotation.x = 0.32;
+    scene.add(frame);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.47), screenMat);
+    scr.position.set(cx, 2.28, 17.555);
+    scr.rotation.x = 0.32; scr.rotation.y = Math.PI;
+    scene.add(scr);
+  });
+
+  // ---- Plafond, murs, néons ----
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(13, 30), new THREE.MeshStandardMaterial({ color: 0x0b0724, roughness: 0.95 }));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(0, 5.1, 9);
+  scene.add(ceiling);
+  [-3.42, -1.71, 0, 1.71, 3.42].forEach((cx, i) => {
+    const cols = [0x7c4dff, 0xff2e88, 0x00e5ff, 0xff2e88, 0x7c4dff];
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.03, 24),
+      new THREE.MeshBasicMaterial({ color: cols[i] }));
+    strip.position.set(cx, 5.02, 9);
+    scene.add(strip);
+  });
+  [-5.6, 5.6].forEach((wx, wi) => {
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 5.2),
+      new THREE.MeshStandardMaterial({ color: 0x100a30, roughness: 0.9 }));
+    wall.position.set(wx, 2.55, 9);
+    wall.rotation.y = wi === 0 ? Math.PI / 2 : -Math.PI / 2;
+    scene.add(wall);
+    for (let i = 0; i < 6; i++) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 3.4),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff2e88 : 0x00e5ff }));
+      line.position.set(wx + (wi === 0 ? 0.03 : -0.03), 1.1 + (i % 3) * 1.15, -1 + i * 3.6);
+      scene.add(line);
+    }
+  });
+
+  // ---- Retour de boule avec boules colorées ----
+  const rack = new THREE.Group();
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x3a3a55, roughness: 0.3, metalness: 0.8 });
+  [-0.09, 0.09].forEach((dx) => {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.7, 10), railMat);
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(dx, 0.52, 0);
+    rack.add(rail);
+  });
+  [[-0.75], [0.75]].forEach(([dz]) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.52, 0.08), capMat);
+    leg.position.set(0, 0.26, dz);
+    rack.add(leg);
+  });
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.55),
+    new THREE.MeshPhysicalMaterial({ color: 0x241458, roughness: 0.35, clearcoat: 0.8, envMapIntensity: 0.5 }));
+  hood.position.set(0, 0.55, 0.95);
+  rack.add(hood);
+  [1, 3, 4, 5].forEach((ci, i) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(BOWL.BALL_R, 28, 20),
+      new THREE.MeshPhysicalMaterial({ map: ballTexture(BALL_COLORS[ci]), roughness: 0.12, clearcoat: 1, envMapIntensity: 0.9 }));
+    b.position.set(0, 0.62, 0.45 - i * 0.27);
+    b.castShadow = true;
+    rack.add(b);
+  });
+  rack.position.set(1.02, 0, -2.45);
+  scene.add(rack);
+
+  // ---- Quilles ----
+  const profile = [[0.001, 0], [0.045, 0], [0.058, 0.02], [0.0605, 0.05], [0.058, 0.09], [0.048, 0.13],
+    [0.036, 0.17], [0.030, 0.20], [0.032, 0.23], [0.038, 0.27], [0.040, 0.31], [0.034, 0.35], [0.020, 0.375], [0.001, 0.381]]
+    .map(([r, y]) => new THREE.Vector2(r, y));
+  const pinGeo = new THREE.LatheGeometry(profile, 26);
+  const pinMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 0.75 });
+  const ringMat = new THREE.MeshPhysicalMaterial({ color: 0xe01b3c, roughness: 0.25, clearcoat: 0.8, envMapIntensity: 0.5 });
+  pinGroups = PIN_POS.map((p) => {
+    const grp = makePinMesh(pinGeo, pinMat, ringMat);
+    grp.position.set(-p.x, 0, p.z);
+    scene.add(grp);
+    return grp;
+  });
+  // Quilles des pistes voisines (décor)
+  [-1.71, 1.71].forEach((cx) => {
+    PIN_POS.forEach((p) => {
+      const grp = makePinMesh(pinGeo, pinMat, ringMat);
+      grp.position.set(cx + p.x, 0, p.z);
+      scene.add(grp);
+    });
+  });
+
+  // ---- Boule du joueur ----
+  ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BOWL.BALL_R, 40, 28),
+    new THREE.MeshPhysicalMaterial({ map: ballTexture(BALL_COLORS[state.myColor]), roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.1 }));
+  ballMesh.castShadow = true;
+  ballHoles = new THREE.Group();
+  [[0, 0.075, 0.072], [0.045, 0.045, 0.088], [-0.045, 0.045, 0.088]].forEach(([hx, hy, hz]) => {
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.016, 18),
+      new THREE.MeshBasicMaterial({ color: 0x05050c }));
+    const v = new THREE.Vector3(hx, hy, hz).normalize();
+    hole.position.copy(v.clone().multiplyScalar(BOWL.BALL_R + 0.0012));
+    hole.lookAt(v.clone().multiplyScalar(2));
+    ballHoles.add(hole);
+  });
+  ballMesh.add(ballHoles);
+  ballMesh.position.set(-state.aim.x0, BOWL.BALL_R, 0.4);
+  scene.add(ballMesh);
+
+  // ---- Flèche de visée en pointillés ----
+  const dotC = document.createElement("canvas"); dotC.width = dotC.height = 64;
+  const dg = dotC.getContext("2d");
+  dg.fillStyle = "#ffb300"; dg.beginPath(); dg.arc(32, 32, 26, 0, 7); dg.fill();
+  dg.strokeStyle = "rgba(255,255,255,.9)"; dg.lineWidth = 5; dg.stroke();
+  aimLine = new THREE.Points(new THREE.BufferGeometry(),
+    new THREE.PointsMaterial({ size: 0.145, map: new THREE.CanvasTexture(dotC), transparent: true, opacity: 0.95, depthWrite: false }));
+  aimLine.frustumCulled = false;
+  scene.add(aimLine);
+  aimRing = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.17, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  aimRing.rotation.x = -Math.PI / 2;
+  scene.add(aimRing);
+
+  // ---- Confettis ----
+  const N = 420;
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const palette = [[1, 0.18, 0.53], [0, 0.9, 1], [1, 0.84, 0.29], [0.18, 1, 0.66], [0.62, 0.4, 1]];
+  confettiData = [];
+  for (let i = 0; i < N; i++) {
+    pos[i * 3 + 1] = -10;
+    const c = palette[i % palette.length];
+    col.set(c, i * 3);
+    confettiData.push({ vx: 0, vy: 0, vz: 0, life: 0 });
+  }
+  const cg = new THREE.BufferGeometry();
+  cg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  cg.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  confetti = new THREE.Points(cg, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false }));
+  confetti.frustumCulled = false;
+  scene.add(confetti);
+
+  drawScoreScreen();
+  onResize();
+  window.addEventListener("resize", onResize);
+  renderer.setAnimationLoop(renderLoop);
+}
+function burstConfetti(x, y, z, count) {
+  const pos = confetti.geometry.attributes.position.array;
+  let spawned = 0;
+  for (let i = 0; i < confettiData.length && spawned < count; i++) {
+    const d = confettiData[i];
+    if (d.life > 0) continue;
+    d.life = 1.6 + Math.random() * 1.4;
+    d.vx = (Math.random() - 0.5) * 3.4; d.vy = 2.6 + Math.random() * 3.2; d.vz = (Math.random() - 0.5) * 3.4;
+    pos[i * 3] = x + (Math.random() - 0.5) * 0.8;
+    pos[i * 3 + 1] = y + Math.random() * 0.4;
+    pos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.8;
+    spawned++;
+  }
+}
+function updateConfetti(dt) {
+  const pos = confetti.geometry.attributes.position.array;
+  let any = false;
+  for (let i = 0; i < confettiData.length; i++) {
+    const d = confettiData[i];
+    if (d.life <= 0) continue;
+    any = true;
+    d.life -= dt;
+    d.vy -= 4.6 * dt;
+    d.vx *= (1 - 0.9 * dt); d.vz *= (1 - 0.9 * dt);
+    pos[i * 3] += d.vx * dt; pos[i * 3 + 1] += d.vy * dt; pos[i * 3 + 2] += d.vz * dt;
+    if (pos[i * 3 + 1] < 0.02) { pos[i * 3 + 1] = 0.02; d.vy = 0; }
+    if (d.life <= 0) pos[i * 3 + 1] = -10;
+  }
+  if (any) confetti.geometry.attributes.position.needsUpdate = true;
+}
+function setBallColor(idx) {
+  state.myColor = idx;
+  if (ballMesh) ballMesh.material.map = ballTexture(BALL_COLORS[idx]);
+}
+function drawScoreScreen() {
+  const g = screenCtx;
+  if (!g) return;
+  g.fillStyle = "#0a0630"; g.fillRect(0, 0, 1024, 320);
+  g.strokeStyle = "#ff2e88"; g.lineWidth = 6; g.strokeRect(8, 8, 1008, 304);
+  g.textAlign = "center";
+  if (!state.players.length) {
+    g.fillStyle = "#00e5ff"; g.font = "900 92px 'Segoe UI', Arial";
+    g.shadowColor = "#00e5ff"; g.shadowBlur = 30;
+    g.fillText("🎳 BOWLING 3D", 512, 150);
+    g.shadowBlur = 0; g.fillStyle = "#b9b0e8"; g.font = "700 44px 'Segoe UI', Arial";
+    g.fillText("1 contre 1 en ligne", 512, 235);
+  } else {
+    g.font = "900 64px 'Segoe UI', Arial";
+    state.players.forEach((p, i) => {
+      const sc = computeScores(state.rolls[i], state.totalFrames);
+      const y = 118 + i * 128;
+      g.fillStyle = i === 0 ? "#7df3ff" : "#ff8fbf";
+      g.textAlign = "left";
+      g.fillText((p.name || "Joueur " + (i + 1)).slice(0, 14), 48, y);
+      g.textAlign = "right";
+      g.fillStyle = "#ffd54a";
+      g.fillText(String(sc.total), 976, y);
+    });
+    g.textAlign = "center"; g.fillStyle = "#b9b0e8"; g.font = "700 34px 'Segoe UI', Arial";
+    const turn = currentTurn(state.rolls[0], state.rolls[1], state.totalFrames);
+    g.fillText(turn.over ? "Partie terminée !" : "Manche " + (turn.state.frame + 1) + " / " + state.totalFrames, 512, 56);
+  }
+  screenTex.needsUpdate = true;
+}
+function onResize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.fov = w < h ? 68 : 55;
+  camera.updateProjectionMatrix();
+  const dprCap = w < 600 ? 1.6 : w < 1100 ? 1.8 : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap) * (quality === 0 ? 0.66 : quality === 1 ? 0.85 : 1));
+  renderer.setSize(w, h);
+}
+
+/* Simulation en cours d'animation */
+let activeSim = null, simAcc = 0, simEventsSeen = 0, onSimFinished = null;
+let ballSpinAxis = new THREE.Vector3(1, 0, 0);
+
+function syncMeshesFromSim() {
+  if (!activeSim) return;
+  const b = activeSim.ball;
+  const targetY = b.gutter ? BOWL.BALL_R - 0.052 : BOWL.BALL_R;
+  ballMesh.position.set(-b.x, lerp(ballMesh.position.y, targetY, 0.35), b.z);
+  const speed = Math.hypot(b.vx, b.vz);
+  if (speed > 0.1) {
+    ballSpinAxis.set(b.vz / speed, 0, b.vx / speed);
+    ballMesh.rotateOnWorldAxis(ballSpinAxis, speed * BOWL.DT * 4 / BOWL.BALL_R * 0.25);
+  }
+  activeSim.pins.forEach((p, i) => {
+    const grp = pinGroups[i];
+    if (!p.standing && !p.down) { grp.visible = false; return; }
+    grp.visible = true;
+    grp.position.set(-p.x, 0, p.z);
+    if (p.down) {
+      const ang = Math.min(1, p.fallT) * 1.52;
+      const axis = new THREE.Vector3(Math.cos(p.fallDir), 0, Math.sin(p.fallDir));
+      grp.quaternion.setFromAxisAngle(axis, ang);
+      grp.position.y = Math.sin(ang) * 0.045;
+    } else if (p.wobble > 0) {
+      grp.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.sin(performance.now() * 0.035) * p.wobble * 0.13);
+    } else grp.quaternion.identity();
+  });
+}
+function resetPinsVisual(mask, dropIn) {
+  pinGroups.forEach((grp, i) => {
+    grp.visible = !!mask[i];
+    grp.position.set(-PIN_POS[i].x, dropIn && mask[i] ? 0.55 : 0, PIN_POS[i].z);
+    grp.quaternion.identity();
+  });
+  if (dropIn) { pinAnim.mode = "drop"; pinAnim.t = 0; }
+}
+function updatePinAnim(dt) {
+  if (state.fast) dt *= 6;
+  if (pinAnim.mode === "drop") {
+    pinAnim.t += dt * 2.6;
+    const t = Math.min(1, pinAnim.t);
+    const bounce = Math.abs(Math.sin(t * Math.PI * 2.2)) * (1 - t) * 0.09;
+    pinGroups.forEach((grp) => { if (grp.visible) grp.position.y = (1 - t) * 0.55 + bounce; });
+    if (t >= 1) { pinAnim.mode = "none"; pinGroups.forEach((grp) => { grp.position.y = 0; }); }
+  } else if (pinAnim.mode === "sweep") {
+    pinAnim.t += dt * 1.9;
+    const t = pinAnim.t;
+    // la barre descend, balaie les quilles tombées, remonte
+    if (t < 0.3) sweepBar.position.y = lerp(1.05, 0.2, t / 0.3);
+    else if (t < 0.55) {
+      sweepBar.position.y = 0.2;
+      sweepBar.position.z = lerp(18.05, 19.7, (t - 0.3) / 0.25);
+      pinGroups.forEach((grp) => {
+        if (grp.visible && grp.quaternion.w < 0.92) { // quille tombée : poussée dans la fosse
+          grp.position.z = Math.max(grp.position.z, sweepBar.position.z + 0.12);
+          if (grp.position.z > 19.75) grp.position.y -= dt * 1.6;
+        }
+      });
+    } else if (t < 0.8) {
+      sweepBar.position.z = lerp(19.7, 18.05, (t - 0.55) / 0.25);
+      sweepBar.position.y = lerp(0.2, 1.05, (t - 0.55) / 0.25);
+    } else {
+      sweepBar.position.y = 1.05; sweepBar.position.z = 18.05;
+      pinAnim.mode = "none";
+      if (pinAnim.onDone) { const f = pinAnim.onDone; pinAnim.onDone = null; f(); }
+    }
+  }
+}
+function updateAimVisual() {
+  const show = ["position","aim","power","waiting"].includes(state.phase);
+  aimLine.visible = show; aimRing.visible = show;
+  if (!show) return;
+  const params = { x0: state.aim.x0, angle: state.aim.angle, speed: 9.2, spin: state.aim.spin };
+  const pts = aimPath(params).map((p) => new THREE.Vector3(-p.x, 0.05, p.z));
+  aimLine.geometry.setFromPoints(pts);
+  const end = pts[pts.length - 1];
+  aimRing.position.set(-end.x, 0.02, Math.min(end.z, BOWL.HEAD_Z + 0.55));
+  const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.16;
+  aimRing.scale.set(pulse, pulse, 1);
+  ballMesh.position.set(-state.aim.x0, BOWL.BALL_R, 0.4);
+}
+let menuAngle = 0;
+function updateCamera(dt) {
+  let targetPos, targetLook, k = 1 - Math.pow(0.0018, dt);
+  if (camMode === "menu") {
+    menuAngle += dt * 0.14;
+    targetPos = new THREE.Vector3(Math.sin(menuAngle) * 2.6, 1.9 + Math.sin(menuAngle * 0.7) * 0.35, -3.6 + Math.cos(menuAngle) * 0.8);
+    targetLook = new THREE.Vector3(0, 0.35, 12);
+    k = 1 - Math.pow(0.01, dt);
+  } else if (camMode === "aim") {
+    const bx = ballMesh.position.x;
+    targetPos = new THREE.Vector3(bx * 0.55, 1.68, -3.15);
+    targetLook = new THREE.Vector3(bx * 0.4, 0.0, 4.6);
+  } else if (camMode === "follow" && activeSim) {
+    const b = activeSim.ball;
+    const back = clamp(b.z - 3.4, -2.9, 14.6);
+    targetPos = new THREE.Vector3(-b.x * 0.72, 1.5 + clamp((b.z - 12) * 0.06, 0, 0.55), back);
+    targetLook = new THREE.Vector3(-b.x * 0.85, 0.15, Math.min(b.z + 6.5, 19.2));
+    k = 1 - Math.pow(0.00005, dt);
+  } else if (camMode === "pins") {
+    targetPos = new THREE.Vector3(1.55, 1.35, 15.4);
+    targetLook = new THREE.Vector3(0, 0.25, 18.75);
+    k = 1 - Math.pow(0.002, dt);
+  } else { // result / lobby
+    targetPos = new THREE.Vector3(0, 2.1, -4.6);
+    targetLook = new THREE.Vector3(0, 0.4, 12);
+  }
+  camPos.lerp(targetPos, k);
+  camLook.lerp(targetLook, k);
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
+}
+function renderLoop() {
+  const dt = Math.min(0.05, clock.getDelta());
+  // qualité adaptative selon fps
+  fpsAcc += dt; fpsN++; fpsTimer += dt;
+  if (fpsTimer > 2.2) {
+    const fps = fpsN / fpsAcc;
+    if (fps < 34 && quality > 0) { quality--; applyQuality(); }
+    else if (fps > 57 && quality < 2) { quality++; applyQuality(); }
+    fpsAcc = 0; fpsN = 0; fpsTimer = 0;
+  }
+  if (activeSim && !activeSim.finished) {
+    simAcc += dt;
+    let steps = 0;
+    while (simAcc >= BOWL.DT && steps < 40) {
+      activeSim.step();
+      simAcc -= BOWL.DT; steps++;
+      while (simEventsSeen < activeSim.events.length) {
+        const ev = activeSim.events[simEventsSeen++];
+        if (ev.type === "pinHit") sfxPinCrash(ev.strength);
+        if (ev.type === "gutter") sfxPinCrash(0.12);
+      }
+      if (activeSim.finished) break;
+    }
+    if (simAcc > 0.12) simAcc = 0; // éviter la spirale si onglet lent
+    syncMeshesFromSim();
+    const b = activeSim.ball;
+    sfxRollLevel(clamp(Math.hypot(b.vx, b.vz) / 11, 0, 1) * (b.z < 19.6 ? 0.2 : 0));
+    if (b.z > 15.6 && camMode === "follow") camMode = "pins";
+  }
+  if (activeSim && activeSim.finished && onSimFinished) {
+    sfxRollStop();
+    const cb = onSimFinished; onSimFinished = null;
+    cb(activeSim.result());
+  }
+  updatePinAnim(dt);
+  updateConfetti(dt);
+  updateAimVisual();
+  updateCamera(dt);
+  renderer.render(scene, camera);
+}
+function applyQuality() {
+  renderer.shadowMap.enabled = quality > 0;
+  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+  onResize();
+}
+
+/* ============================================================
+   Déroulement de la partie
+   ============================================================ */
+const sleep = (ms) => new Promise((r) => setTimeout(r, state.fast ? ms * 0.1 : ms));
+function showScreen(name) {
+  state.screen = name;
+  $("screen-home").classList.toggle("hidden", name !== "home");
+  $("screen-lobby").classList.toggle("hidden", name !== "lobby");
+  $("screen-result").classList.toggle("hidden", name !== "result");
+  $("hud").classList.toggle("hidden", name !== "game");
+  if (name === "home") camMode = "menu";
+  if (name === "result") camMode = "result";
+}
+function setMsg(el, txt, cls) { el.textContent = txt; el.className = "msg" + (cls ? " " + cls : ""); }
+function announce(txt, cyan) {
+  const box = $("announce"), span = $("announce-txt");
+  span.textContent = txt;
+  span.className = cyan ? "cyan" : "";
+  box.classList.remove("hidden");
+  span.style.animation = "none"; void span.offsetWidth; span.style.animation = "";
+  clearTimeout(announce._t);
+  announce._t = setTimeout(() => box.classList.add("hidden"), 1600);
+}
+function playerName(i) { return (state.players[i] && state.players[i].name) || ("Joueur " + (i + 1)); }
+function isHumanTurn(playerIdx) {
+  if (state.mode === "local") return true;
+  if (state.mode === "ai") return playerIdx === 0;
+  return playerIdx === state.mySlot - 1; // online
+}
+
+function renderScoreboard() {
+  const turn = currentTurn(state.rolls[0], state.rolls[1], state.totalFrames);
+  let html = "<table><tr><th></th>";
+  for (let f = 0; f < state.totalFrames; f++) html += "<th>" + (f + 1) + "</th>";
+  html += "<th>Total</th></tr>";
+  for (let p = 0; p < 2; p++) {
+    const marks = frameMarks(state.rolls[p], state.totalFrames);
+    const sc = computeScores(state.rolls[p], state.totalFrames);
+    const isTurn = !turn.over && turn.player === p && state.screen === "game";
+    html += '<tr class="' + (isTurn ? "turn" : "") + '"><td class="pname">' + (isTurn ? "▶ " : "") + escapeHtml(playerName(p)) + "</td>";
+    for (let f = 0; f < state.totalFrames; f++) {
+      const cur = isTurn && turn.state.frame === f;
+      html += '<td class="' + (cur ? "cur" : "") + '"><div class="rolls">' +
+        (marks[f].length ? marks[f].join(" ") : "·") + '</div><div class="cum">' +
+        (sc.cumulative[f] === null ? "" : sc.cumulative[f]) + "</div></td>";
+    }
+    html += '<td class="cum">' + sc.total + "</td></tr>";
+  }
+  html += "</table>";
+  $("scoreboard").innerHTML = html;
+  drawScoreScreen();
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function startMatch(opts) {
+  state.mode = opts.mode;
+  state.players = opts.players;
+  state.totalFrames = opts.totalFrames;
+  state.matchId = opts.matchId || ("m" + Date.now());
+  state.rolls = [[], []];
+  state.mask = Array(10).fill(true);
+  state.throwSeq = 0;
+  state.pendingResult = null;
+  state.queuedThrow = null;
+  state.resultSaved = false;
+  state.rematchVotes = new Set();
+  state.opponentGone = false;
+  state.matchToken = (state.matchToken || 0) + 1;
+  showScreen("game");
+  renderScoreboard();
+  resetPinsVisual(state.mask, true);
+  beginTurn(state.matchToken);
+}
+
+async function beginTurn(token) {
+  if (token !== state.matchToken) return;
+  const turn = currentTurn(state.rolls[0], state.rolls[1], state.totalFrames);
+  if (turn.over) { endMatch(); return; }
+  const p = turn.player, st = turn.state;
+  state.currentPlayer = p;
+  state.currentThrowInfo = { player: p, frame: st.frame, ballInFrame: st.ballInFrame, standingBefore: st.standing, freshRack: st.freshRack };
+  if (st.freshRack) state.mask = Array(10).fill(true);
+  renderScoreboard();
+
+  // Balayage des quilles tombées puis remise en place si besoin
+  const anyFallenVisible = pinGroups.some((g) => g.visible && g.quaternion.w < 0.92);
+  const needReset = st.freshRack || pinGroups.some((g, i) => g.visible !== state.mask[i]);
+  camMode = "aim";
+  if (anyFallenVisible) {
+    await new Promise((resolve) => { pinAnim.mode = "sweep"; pinAnim.t = 0; pinAnim.onDone = resolve; });
+    if (token !== state.matchToken) return;
+  }
+  if (needReset) resetPinsVisual(state.mask, st.freshRack);
+  else pinGroups.forEach((g, i) => { g.visible = state.mask[i]; if (state.mask[i]) { g.position.set(-PIN_POS[i].x, 0, PIN_POS[i].z); g.quaternion.identity(); } });
+
+  // Boule du joueur courant, position de départ
+  setBallColor(state.players[p].color);
+  state.aim = { x0: 0.18, angle: 0, spin: state.aim.spin || 0, power: 0 };
+  ballMesh.visible = true;
+  ballMesh.position.set(-state.aim.x0, BOWL.BALL_R, 0.4);
+  ballMesh.quaternion.identity();
+
+  const ballLabel = st.ballInFrame === 0 ? "1ʳᵉ boule" : st.ballInFrame === 1 ? "2ᵉ boule" : "3ᵉ boule";
+  if (isHumanTurn(p)) {
+    state.phase = "position";
+    $("banner").textContent = (state.mode === "local" ? "🎳 " + playerName(p) + " à toi !" : "🎳 À toi, " + playerName(p) + " !") +
+      " Manche " + (st.frame + 1) + " · " + ballLabel;
+    showControls();
+  } else if (state.mode === "ai") {
+    state.phase = "ai-think";
+    $("banner").textContent = "🤖 " + playerName(p) + " vise… Manche " + (st.frame + 1) + " · " + ballLabel;
+    $("controls").classList.add("hidden");
+    await sleep(1050);
+    if (token !== state.matchToken) return;
+    const params = aiChooseThrow();
+    state.aim.x0 = params.x0; state.aim.angle = params.angle; state.aim.spin = params.spin;
+    ballMesh.position.set(-params.x0, BOWL.BALL_R, 0.4);
+    await sleep(650);
+    if (token !== state.matchToken) return;
+    executeThrow(params, p);
+  } else {
+    state.phase = "waiting";
+    $("banner").textContent = "⏳ Au tour de " + playerName(p) + "… Manche " + (st.frame + 1) + " · " + ballLabel;
+    $("controls").classList.add("hidden");
+    if (state.queuedThrow) {
+      const q = state.queuedThrow; state.queuedThrow = null;
+      setTimeout(() => { if (state.phase === "waiting") onRemoteThrow(q); }, 350);
+    }
+  }
+}
+
+/* ---------- Contrôles du lanceur humain ---------- */
+function showControls() {
+  $("controls").classList.remove("hidden");
+  updateControlsUI();
+}
+function updateControlsUI() {
+  const step = $("ctl-step"), btn = $("btn-action");
+  const spinRow = $("spinrow"), powerWrap = $("powerwrap");
+  $("btn-left").disabled = state.phase === "power";
+  $("btn-right").disabled = state.phase === "power";
+  if (state.phase === "position") {
+    step.innerHTML = "1️⃣ Place ta boule <span class='hint'>◀ ▶, glisse le doigt, ou flèches du clavier</span>";
+    btn.textContent = "Valider la position ✔";
+    spinRow.classList.add("hidden"); powerWrap.classList.add("hidden");
+  } else if (state.phase === "aim") {
+    step.innerHTML = "2️⃣ Vise et choisis ton effet <span class='hint'>la ligne pointillée montre la trajectoire</span>";
+    btn.textContent = "Prêt à lancer 🎳";
+    spinRow.classList.remove("hidden"); powerWrap.classList.add("hidden");
+  } else if (state.phase === "power") {
+    step.innerHTML = "3️⃣ Maintiens le bouton pour charger… <span class='hint'>relâche dans la zone blanche !</span>";
+    btn.textContent = "🎳 MAINTENIR pour charger";
+    spinRow.classList.remove("hidden"); powerWrap.classList.remove("hidden");
+    $("powerfill").style.width = "0%";
+  }
+  document.querySelectorAll("#spinrow button").forEach((b) =>
+    b.classList.toggle("selected", Math.abs(parseFloat(b.dataset.spin) - state.aim.spin) < 0.01));
+}
+function adjustAim(dir, amount) {
+  if (state.phase === "position") state.aim.x0 = clamp(state.aim.x0 + dir * (amount || 0.035), -0.46, 0.46);
+  else if (state.phase === "aim") state.aim.angle = clamp(state.aim.angle + dir * (amount || 0.0035), -0.085, 0.085);
+  else return;
+  ballMesh.position.x = -state.aim.x0;
+  broadcastAim();
+}
+let powerTimer = null, powerVal = 0, powerDir = 1;
+function startPower() {
+  if (state.phase !== "power" || powerTimer) return;
+  powerVal = 0; powerDir = 1;
+  $("btn-action").textContent = "💪 RELÂCHE au bon moment !";
+  powerTimer = setInterval(() => {
+    powerVal += powerDir * 0.021;
+    if (powerVal >= 1) { powerVal = 1; powerDir = -1; }
+    if (powerVal <= 0) { powerVal = 0; powerDir = 1; }
+    $("powerfill").style.width = Math.round(powerVal * 100) + "%";
+  }, 16);
+}
+function releasePower() {
+  if (state.phase !== "power" || !powerTimer) return;
+  clearInterval(powerTimer); powerTimer = null;
+  const speed = 6.2 + powerVal * 4.6;
+  const params = { x0: state.aim.x0, angle: state.aim.angle, spin: state.aim.spin, speed };
+  $("controls").classList.add("hidden");
+  if (state.mode === "online") broadcastThrow(params);
+  executeThrow(params, state.currentPlayer);
+}
+function actionPressed() {
+  audio(); sfxClick();
+  if (state.phase === "position") { state.phase = "aim"; updateControlsUI(); broadcastAim(); }
+  else if (state.phase === "aim") { state.phase = "power"; updateControlsUI(); broadcastAim(); }
+}
+
+/* ---------- Lancer + résultat ---------- */
+function executeThrow(params, playerIdx) {
+  state.phase = "rolling";
+  state.throwSeq += 1;
+  state.simDone = false;
+  if (state.pendingResult && state.pendingResult.seq !== state.throwSeq) state.pendingResult = null;
+  setBallColor(state.players[playerIdx].color);
+  ballMesh.visible = true;
+  ballMesh.position.set(-params.x0, BOWL.BALL_R, 0.4);
+  ballMesh.quaternion.identity();
+  camMode = "follow";
+  $("banner").textContent = "🎳 " + playerName(playerIdx) + " lance…";
+  activeSim = createThrowSim(params, state.mask.slice());
+  simAcc = 0; simEventsSeen = 0;
+  sfxRollStart();
+  const token = state.matchToken;
+  onSimFinished = (result) => {
+    state.simDone = true;
+    if (state.mode === "online" && playerIdx !== state.mySlot - 1) {
+      // Lancer adverse : attendre aussi le résultat officiel du lanceur
+      state.localSimResult = result;
+      if (state.pendingResult && state.pendingResult.seq === state.throwSeq) applyThrowResult(playerIdx, state.pendingResult, token);
+      else $("banner").textContent = "⏳ Résultat en cours de réception…";
+    } else {
+      if (state.mode === "online") broadcastResult(result);
+      applyThrowResult(playerIdx, result, token);
+    }
+  };
+}
+async function applyThrowResult(playerIdx, result, token) {
+  if (token !== state.matchToken) return;
+  state.phase = "settling";
+  const info = state.currentThrowInfo;
+  const pinsDown = clamp(result.pinsDown, 0, info.standingBefore);
+  state.rolls[playerIdx].push(pinsDown);
+  state.mask = state.mask.map((standing, i) => standing && !result.fallen[i]);
+  renderScoreboard();
+
+  const isStrike = info.standingBefore === 10 && pinsDown === 10;
+  const isSpare = !isStrike && info.ballInFrame > 0 && pinsDown === info.standingBefore && pinsDown > 0;
+  if (isStrike) {
+    announce("🎳 STRIKE !");
+    sfxStrike();
+    burstConfetti(0, 0.7, 18.6, quality === 0 ? 140 : 320);
+    if (navigator.vibrate) navigator.vibrate(60);
+  } else if (isSpare) {
+    announce("✨ SPARE !", true);
+    sfxSpare();
+    burstConfetti(0, 0.7, 18.6, quality === 0 ? 80 : 170);
+  } else if (result.gutter && pinsDown === 0) {
+    announce("😱 GOUTTIÈRE !", true);
+    sfxGutter();
+  } else {
+    $("banner").textContent = pinsDown === 0 ? "😬 Aucune quille…" :
+      "🎳 " + playerName(playerIdx) + " : " + pinsDown + " quille" + (pinsDown > 1 ? "s" : "") + " !";
+  }
+  await sleep(isStrike || isSpare ? 2100 : 1500);
+  if (token !== state.matchToken) return;
+  ballMesh.visible = false;
+  beginTurn(token);
+}
+
+function endMatch(forfaitWinner) {
+  state.phase = "idle";
+  $("controls").classList.add("hidden");
+  const s0 = computeScores(state.rolls[0], state.totalFrames).total;
+  const s1 = computeScores(state.rolls[1], state.totalFrames).total;
+  const winner = forfaitWinner !== undefined ? forfaitWinner : s0 === s1 ? -1 : s0 > s1 ? 0 : 1;
+  $("fsn-1").textContent = playerName(0);
+  $("fsn-2").textContent = playerName(1);
+  $("fss-1").textContent = s0;
+  $("fss-2").textContent = s1;
+  $("fs-1").classList.toggle("win", winner === 0);
+  $("fs-2").classList.toggle("win", winner === 1);
+  const btnRematch = $("btn-rematch");
+  btnRematch.disabled = false;
+  btnRematch.textContent = "🔁 Revanche";
+  if (forfaitWinner !== undefined) {
+    $("result-emoji").textContent = "🏆";
+    $("result-title").textContent = playerName(winner) + " gagne par forfait";
+    $("result-note").textContent = "Ton adversaire a quitté la partie. Score au moment du départ : " + s0 + " – " + s1 + ".";
+  } else if (winner === -1) {
+    $("result-emoji").textContent = "🤝";
+    $("result-title").textContent = "Égalité parfaite !";
+    $("result-note").textContent = s0 + " partout. Une revanche pour départager ?";
+    sfxSpare();
+  } else {
+    const iWon = state.mode === "local" || winner === (state.mode === "ai" ? 0 : state.mySlot - 1);
+    $("result-emoji").textContent = iWon ? "🏆" : "😢";
+    $("result-title").textContent = state.mode === "local"
+      ? playerName(winner) + " gagne la partie !"
+      : iWon ? "Tu as gagné, " + playerName(winner) + " ! 🎉" : playerName(winner) + " gagne la partie !";
+    $("result-note").textContent = "Score final : " + s0 + " – " + s1 + " points" +
+      (state.mode === "online" ? ". Le résultat est ajouté au classement." : ".");
+    if (iWon) { sfxStrike(); burstConfetti(0, 1.2, 6, 300); }
+  }
+  showScreen("result");
+  if (forfaitWinner === undefined) saveResult(s0, s1, winner);
+}
+
+/* ---------- IA ---------- */
+function aiChooseThrow() {
+  const level = state.aiLevel;
+  const noise = [0.30, 0.15, 0.055][level];
+  const standingIdx = state.mask.map((s, i) => s ? i : -1).filter((i) => i >= 0);
+  const rnd = (a) => (Math.random() - 0.5) * 2 * a;
+  let best = null;
+  const tryParams = (p) => {
+    const r = simulateThrow(p, state.mask);
+    if (!best || r.pinsDown > best.n) best = { p, n: r.pinsDown };
+  };
+  if (standingIdx.length === 10) {
+    const side = Math.random() < 0.3 ? -1 : 1; // poche droite le plus souvent
+    [0.16, 0.27, 0.37].forEach((x0) => {
+      for (let ang = -2.2; ang <= 2.21; ang += 0.22)
+        tryParams({ x0: side * x0, angle: side * ang * Math.PI / 180, speed: 9.5, spin: side * 0.75 });
+    });
+  } else {
+    const cx = standingIdx.reduce((a, i) => a + PIN_POS[i].x, 0) / standingIdx.length;
+    const x0 = clamp(-cx * 0.9, -0.4, 0.4);
+    for (let ang = -3.4; ang <= 3.41; ang += 0.17)
+      tryParams({ x0, angle: ang * Math.PI / 180, speed: 9.2, spin: clamp(cx * 0.8, -0.4, 0.4) });
+  }
+  const p = best.p;
+  return {
+    x0: clamp(p.x0 + rnd(noise * 0.32), -0.46, 0.46),
+    angle: p.angle + rnd(noise * 0.055),
+    speed: clamp(p.speed + rnd(noise * 2.6), 6.4, 11),
+    spin: clamp(p.spin + rnd(noise * 1.15), -1, 1),
+  };
+}
+
+/* ============================================================
+   En ligne — Supabase Realtime (presence + broadcast),
+   même pattern que Basket 1v1. Canal : bowling-room-<code>
+   ============================================================ */
+function shareLink(code) { return location.origin + location.pathname + "?room=" + code; }
+function presencePlayers() {
+  if (!state.channel) return [];
+  const raw = state.channel.presenceState();
+  const out = [];
+  Object.values(raw).forEach((arr) => arr.forEach((p) => out.push(p)));
+  return out;
+}
+async function enterRoom(code, asHost) {
+  state.roomCode = code;
+  state.isHost = asHost;
+  state.mySlot = asHost ? 1 : 2;
+  state.starting = false;
+  state.opponentGone = false;
+  const channel = supabaseClient.channel("bowling-room-" + code, {
+    config: { presence: { key: clientId }, broadcast: { self: false } },
+  });
+  state.channel = channel;
+  let decided = false, decideAttempts = 0;
+  const decide = async () => {
+    if (decided) return;
+    const existing = presencePlayers().filter((p) => p.clientId !== clientId);
+    // Laisser le temps à la présence de se synchroniser (réseau lent)
+    if (!asHost && !existing.some((p) => p.slot === 1) && decideAttempts < 7) {
+      decideAttempts++;
+      setTimeout(decide, 600);
+      return;
+    }
+    decided = true;
+    if (asHost && existing.length >= 1) { await leaveChannel(); return enterRoom(makeCode(), true); }
+    if (!asHost && existing.length >= 2) {
+      await leaveChannel(); showScreen("home");
+      setMsg($("home-msg"), "Ce salon est déjà complet (2 joueurs). Demande un nouveau lien à ton ami !", "error");
+      return;
+    }
+    if (!asHost && !existing.some((p) => p.slot === 1)) {
+      await leaveChannel(); showScreen("home");
+      setMsg($("home-msg"), "Salon introuvable : vérifie le code, ou demande à ton ami de recréer un salon et de te renvoyer le lien.", "error");
+      return;
+    }
+    if (!asHost) {
+      const host = existing.find((p) => p.slot === 1);
+      if (host && host.frames) state.totalFrames = host.frames;
+    }
+    await channel.track({ clientId, name: state.myName, slot: state.mySlot, color: state.myColor, frames: state.totalFrames, joinedAt: Date.now() });
+    $("lobby-code").textContent = code;
+    $("share-url").value = shareLink(code);
+    $("lobby-sub").textContent = asHost
+      ? "Envoie ce lien à ton adversaire : la partie démarre dès qu'il rejoint ! (" + state.totalFrames + " manches)"
+      : "Tu as rejoint le salon de ton ami (" + state.totalFrames + " manches). Ça commence…";
+    setMsg($("lobby-msg"), "", "");
+    showScreen("lobby");
+    try { history.replaceState(null, "", "?room=" + code); } catch (e) {}
+    onPresenceSync();
+  };
+  channel
+    .on("presence", { event: "sync" }, () => { if (decided) onPresenceSync(); })
+    .on("broadcast", { event: "start" }, ({ payload }) => {
+      if (state.screen === "lobby" || state.screen === "result") beginOnlineMatch(payload);
+    })
+    .on("broadcast", { event: "throw" }, ({ payload }) => onRemoteThrow(payload))
+    .on("broadcast", { event: "result" }, ({ payload }) => onRemoteResult(payload))
+    .on("broadcast", { event: "aim" }, ({ payload }) => onRemoteAim(payload))
+    .on("broadcast", { event: "rematch" }, ({ payload }) => {
+      if (payload && payload.matchId === state.matchId) onRematchVote(payload.clientId);
+    })
+    .subscribe(async (status) => {
+      if (status === "SUBSCRIBED") setTimeout(decide, 650);
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        if (!decided) {
+          decided = true;
+          await leaveChannel(); showScreen("home");
+          setMsg($("home-msg"), "Connexion au salon impossible. Vérifie ta connexion internet, ou joue en solo contre l'IA.", "error");
+        }
+      }
+    });
+}
+async function leaveChannel() {
+  const ch = state.channel;
+  state.channel = null;
+  if (ch) {
+    try { await ch.untrack(); } catch (e) {}
+    try { await supabaseClient.removeChannel(ch); } catch (e) {}
+  }
+}
+function onPresenceSync() {
+  const players = presencePlayers();
+  const opp = players.find((p) => p.clientId !== clientId);
+  if (state.screen === "lobby") {
+    if (state.isHost && opp && opp.slot === 2 && !state.starting) {
+      state.starting = true;
+      $("lobby-wait").textContent = "🎳 " + cleanName(opp.name) + " a rejoint ! La partie démarre…";
+      const payload = {
+        matchId: "bowl-" + Date.now() + "-" + Math.floor(Math.random() * 1e6),
+        totalFrames: state.totalFrames,
+        players: [
+          { name: state.myName, color: state.myColor, clientId },
+          { name: cleanName(opp.name) || "Joueur 2", color: opp.color | 0, clientId: opp.clientId },
+        ],
+      };
+      setTimeout(() => {
+        if (state.channel) state.channel.send({ type: "broadcast", event: "start", payload });
+        beginOnlineMatch(payload);
+      }, 700);
+    } else if (!opp) {
+      $("lobby-wait").textContent = state.isHost ? "⏳ En attente du 2ᵉ joueur…" : "⏳ Connexion au salon…";
+    }
+  } else if (state.screen === "game" && state.mode === "online") {
+    if (!opp && !state.opponentGone) {
+      state.opponentGone = true;
+      const turn = currentTurn(state.rolls[0], state.rolls[1], state.totalFrames);
+      if (!turn.over) {
+        state.matchToken++;
+        activeSim = null; sfxRollStop();
+        endMatch(state.mySlot - 1);
+      }
+    }
+  }
+}
+function beginOnlineMatch(payload) {
+  if (!payload || !payload.players) return;
+  state.starting = false;
+  startMatch({ mode: "online", players: payload.players, totalFrames: payload.totalFrames, matchId: payload.matchId });
+}
+function broadcastThrow(params) {
+  if (!state.channel) return;
+  state.channel.send({
+    type: "broadcast", event: "throw",
+    payload: { matchId: state.matchId, seq: state.throwSeq + 1, slot: state.mySlot, params },
+  });
+}
+function broadcastResult(result) {
+  if (!state.channel) return;
+  state.channel.send({
+    type: "broadcast", event: "result",
+    payload: { matchId: state.matchId, seq: state.throwSeq, slot: state.mySlot, pinsDown: result.pinsDown, fallen: result.fallen, gutter: result.gutter },
+  });
+}
+let lastAimSent = 0;
+function broadcastAim() {
+  if (state.mode !== "online" || !state.channel) return;
+  const now = Date.now();
+  if (now - lastAimSent < 110) return;
+  lastAimSent = now;
+  state.channel.send({
+    type: "broadcast", event: "aim",
+    payload: { matchId: state.matchId, slot: state.mySlot, x0: state.aim.x0, angle: state.aim.angle, spin: state.aim.spin },
+  });
+}
+function onRemoteThrow(payload) {
+  if (!payload || payload.matchId !== state.matchId || payload.slot === state.mySlot) return;
+  if (state.phase !== "waiting") { state.queuedThrow = payload; return; }
+  const p = payload.params || {};
+  const params = {
+    x0: clamp(Number(p.x0) || 0, -0.46, 0.46),
+    angle: clamp(Number(p.angle) || 0, -0.12, 0.12),
+    speed: clamp(Number(p.speed) || 9, 5, 12),
+    spin: clamp(Number(p.spin) || 0, -1, 1),
+  };
+  executeThrow(params, state.currentPlayer);
+}
+function onRemoteResult(payload) {
+  if (!payload || payload.matchId !== state.matchId || payload.slot === state.mySlot) return;
+  const result = { seq: payload.seq | 0, pinsDown: payload.pinsDown | 0, fallen: (payload.fallen || []).map(Boolean), gutter: !!payload.gutter };
+  state.pendingResult = result;
+  if (state.simDone && state.phase === "rolling") {
+    state.phase = "settling-pending";
+    applyThrowResult(state.currentPlayer, result, state.matchToken);
+  }
+}
+function onRemoteAim(payload) {
+  if (!payload || payload.matchId !== state.matchId || payload.slot === state.mySlot) return;
+  if (state.phase !== "waiting") return;
+  state.aim.x0 = clamp(Number(payload.x0) || 0, -0.46, 0.46);
+  state.aim.angle = clamp(Number(payload.angle) || 0, -0.12, 0.12);
+  state.aim.spin = clamp(Number(payload.spin) || 0, -1, 1);
+  state.phase = "waiting"; // la visée adverse s'affiche via updateAimVisual si on force :
+  aimLine.visible = true; aimRing.visible = true;
+  const pts = aimPath({ x0: state.aim.x0, angle: state.aim.angle, speed: 9.2, spin: state.aim.spin })
+    .map((pt) => new THREE.Vector3(-pt.x, 0.05, pt.z));
+  aimLine.geometry.setFromPoints(pts);
+  ballMesh.visible = true;
+  ballMesh.position.set(-state.aim.x0, BOWL.BALL_R, 0.4);
+}
+function onRematchVote(fromClientId) {
+  if (state.screen !== "result") return;
+  state.rematchVotes.add(fromClientId);
+  const opp = state.players.find((p) => p.clientId !== clientId);
+  if (state.rematchVotes.has(clientId) && opp && state.rematchVotes.has(opp.clientId)) {
+    if (state.isHost) {
+      const payload = {
+        matchId: "bowl-" + Date.now() + "-" + Math.floor(Math.random() * 1e6),
+        totalFrames: state.totalFrames,
+        players: state.players,
+      };
+      state.channel.send({ type: "broadcast", event: "start", payload });
+      beginOnlineMatch(payload);
+    } else $("result-note").textContent = "Vous êtes tous les deux prêts, ça repart ! 🎳";
+  } else if (state.rematchVotes.has(clientId)) {
+    $("result-note").textContent = "En attente de " + playerName(state.mySlot === 1 ? 1 : 0) + " pour la revanche…";
+    $("btn-rematch").disabled = true;
+    $("btn-rematch").textContent = "⏳ En attente de l'adversaire…";
+  } else {
+    $("result-note").textContent = playerName(state.mySlot === 1 ? 1 : 0) + " veut une revanche ! Clique sur « Revanche » si tu es partant.";
+  }
+}
+
+/* ============================================================
+   Classement — table Supabase bowling_scores si elle existe,
+   sinon classement local (cet appareil). Voir README pour le SQL.
+   ============================================================ */
+const LOCAL_BOARD_KEY = "bowling1v1-local-board";
+function localBoard() {
+  try { return JSON.parse(localStorage.getItem(LOCAL_BOARD_KEY) || "[]"); } catch (e) { return []; }
+}
+function saveLocalBoard(rows) {
+  const all = localBoard().concat(rows).slice(-300);
+  try { localStorage.setItem(LOCAL_BOARD_KEY, JSON.stringify(all)); } catch (e) {}
+}
+function aggregateBoard(rows) {
+  const agg = new Map();
+  for (const row of rows) {
+    const name = cleanName(row.player_name) || "Anonyme";
+    const cur = agg.get(name) || { name, wins: 0, best: 0, games: 0 };
+    cur.games += 1;
+    cur.best = Math.max(cur.best, Number(row.score) || 0);
+    if (row.won) cur.wins += 1;
+    agg.set(name, cur);
+  }
+  return [...agg.values()].sort((a, b) => b.wins - a.wins || b.best - a.best || a.games - b.games).slice(0, 10);
+}
+function renderBoard(rows, online) {
+  const box = $("board-content");
+  $("board-title").textContent = online ? "🏆 Classement en ligne" : "🏆 Classement (cet appareil)";
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty">Aucune partie jouée pour le moment. À toi d\'ouvrir le classement ! 🎳</div>';
+    return;
+  }
+  const medals = ["🥇", "🥈", "🥉"];
+  let html = "<table><tr><th>#</th><th>Joueur</th><th class='num'>Victoires</th><th class='num'>Meilleur score</th><th class='num'>Parties</th></tr>";
+  rows.forEach((r, i) => {
+    html += "<tr><td>" + (medals[i] || (i + 1)) + "</td><td>" + escapeHtml(r.name) + "</td>" +
+      "<td class='num'>" + r.wins + "</td><td class='num'>" + r.best + "</td><td class='num'>" + r.games + "</td></tr>";
+  });
+  box.innerHTML = html + "</table>";
+}
+async function loadLeaderboard() {
+  if (ONLINE) {
+    try {
+      const { data, error } = await supabaseClient
+        .from("bowling_scores")
+        .select("player_name,score,won")
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error) throw error;
+      renderBoard(aggregateBoard(data || []), true);
+      return;
+    } catch (e) { /* table absente : repli local */ }
+  }
+  renderBoard(aggregateBoard(localBoard()), false);
+}
+async function saveResult(s0, s1, winner) {
+  if (state.resultSaved) return;
+  state.resultSaved = true;
+  if (state.mode === "online") {
+    if (!state.isHost) return; // seul l'hôte insère les 2 lignes
+    const rows = [
+      { match_id: state.matchId, slot: 1, player_name: playerName(0), score: s0, won: winner === 0 },
+      { match_id: state.matchId, slot: 2, player_name: playerName(1), score: s1, won: winner === 1 },
+    ];
+    if (ONLINE) {
+      try {
+        const { error } = await supabaseClient.from("bowling_scores")
+          .upsert(rows, { onConflict: "match_id,slot", ignoreDuplicates: true });
+        if (error) throw error;
+        loadLeaderboard();
+        return;
+      } catch (e) { /* repli local ci-dessous */ }
+    }
+    saveLocalBoard(rows);
+  } else if (state.mode === "ai") {
+    saveLocalBoard([{ player_name: playerName(0), score: s0, won: winner === 0 }]);
+  } else {
+    saveLocalBoard([
+      { player_name: playerName(0), score: s0, won: winner === 0 },
+      { player_name: playerName(1), score: s1, won: winner === 1 },
+    ]);
+  }
+}
+
+/* ============================================================
+   Interface — accueil, boutons, clavier, tactile
+   ============================================================ */
+function validName() {
+  const name = cleanName($("name").value);
+  if (!name) {
+    setMsg($("home-msg"), "Entre ton pseudo pour commencer ! 🎳", "error");
+    $("name").focus();
+    return false;
+  }
+  state.myName = name;
+  try { localStorage.setItem("bowling1v1-name", name); } catch (e) {}
+  return true;
+}
+function selectMode(mode) {
+  state.mode = mode;
+  ["online", "ai", "local"].forEach((m) => {
+    $("mode-" + m).classList.toggle("selected", m === mode);
+    $("mode-" + m).setAttribute("aria-checked", m === mode ? "true" : "false");
+  });
+  $("online-box").classList.toggle("hidden", mode !== "online");
+  $("solo-box").classList.toggle("hidden", mode === "online");
+  $("ai-level-wrap").classList.toggle("hidden", mode !== "ai");
+  $("btn-solo").textContent = mode === "ai" ? "▶️ Jouer contre l'IA" : "▶️ Commencer à 2 joueurs";
+}
+async function goHome() {
+  state.matchToken = (state.matchToken || 0) + 1;
+  activeSim = null; sfxRollStop();
+  if (powerTimer) { clearInterval(powerTimer); powerTimer = null; }
+  await leaveChannel();
+  state.players = [];
+  drawScoreScreen();
+  resetPinsVisual(Array(10).fill(true), false);
+  ballMesh.visible = true;
+  setBallColor(state.myColor);
+  ballMesh.position.set(-0.18, BOWL.BALL_R, 0.4);
+  try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  showScreen("home");
+  loadLeaderboard();
+}
+function initUI() {
+  // Couleurs de boule
+  const ballsBox = $("ballcolors");
+  BALL_COLORS.forEach((c, i) => {
+    const d = document.createElement("div");
+    d.className = "ballpick" + (i === state.myColor ? " selected" : "");
+    d.title = c.name;
+    d.style.background = "radial-gradient(circle at 32% 30%, " + c.light + ", " + c.base + " 55%, " + c.dark + ")";
+    d.addEventListener("click", () => {
+      ballsBox.querySelectorAll(".ballpick").forEach((b) => b.classList.remove("selected"));
+      d.classList.add("selected");
+      setBallColor(i);
+      try { localStorage.setItem("bowling1v1-color", String(i)); } catch (e) {}
+      sfxClick();
+    });
+    ballsBox.appendChild(d);
+  });
+  try {
+    const savedName = localStorage.getItem("bowling1v1-name");
+    if (savedName) $("name").value = savedName;
+    const savedColor = parseInt(localStorage.getItem("bowling1v1-color") || "0", 10);
+    if (savedColor >= 0 && savedColor < BALL_COLORS.length) {
+      state.myColor = savedColor;
+      ballsBox.querySelectorAll(".ballpick").forEach((b, i) => b.classList.toggle("selected", i === savedColor));
+      setBallColor(savedColor);
+    }
+  } catch (e) {}
+
+  ["online", "ai", "local"].forEach((m) => $("mode-" + m).addEventListener("click", () => { selectMode(m); sfxClick(); }));
+  document.querySelectorAll("#frames-seg button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("#frames-seg button").forEach((x) => x.classList.remove("selected"));
+    b.classList.add("selected");
+    state.totalFrames = parseInt(b.dataset.frames, 10);
+    sfxClick();
+  }));
+  document.querySelectorAll("#ai-levels button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("#ai-levels button").forEach((x) => x.classList.remove("selected"));
+    b.classList.add("selected");
+    state.aiLevel = parseInt(b.dataset.level, 10);
+    sfxClick();
+  }));
+  document.querySelectorAll("#spinrow button").forEach((b) => b.addEventListener("click", () => {
+    state.aim.spin = parseFloat(b.dataset.spin);
+    updateControlsUI();
+    broadcastAim();
+    sfxClick();
+  }));
+
+  $("btn-create").addEventListener("click", async () => {
+    if (!validName()) return;
+    if (!ONLINE) { setMsg($("home-msg"), "Connexion en ligne indisponible : joue en solo contre l'IA en attendant.", "error"); return; }
+    setMsg($("home-msg"), "Création du salon…", "info");
+    await enterRoom(makeCode(), true);
+  });
+  $("btn-join").addEventListener("click", async () => {
+    if (!validName()) return;
+    const code = ($("joincode").value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length !== 5) {
+      setMsg($("home-msg"), "Entre le code du salon (5 caractères), ou ouvre directement le lien reçu.", "error");
+      $("joincode").focus();
+      return;
+    }
+    if (!ONLINE) { setMsg($("home-msg"), "Connexion en ligne indisponible : joue en solo contre l'IA en attendant.", "error"); return; }
+    setMsg($("home-msg"), "Connexion au salon " + code + "…", "info");
+    await enterRoom(code, false);
+  });
+  $("btn-solo").addEventListener("click", () => {
+    if (!validName()) return;
+    const oppColor = (state.myColor + 3) % BALL_COLORS.length;
+    if (state.mode === "ai") {
+      const aiNames = ["IA 😊", "IA 😎", "IA 🔥"];
+      startMatch({
+        mode: "ai", totalFrames: state.totalFrames,
+        players: [{ name: state.myName, color: state.myColor, clientId }, { name: aiNames[state.aiLevel], color: oppColor, clientId: "ai" }],
+      });
+    } else {
+      startMatch({
+        mode: "local", totalFrames: state.totalFrames,
+        players: [{ name: state.myName, color: state.myColor, clientId }, { name: "Joueur 2", color: oppColor, clientId: "local2" }],
+      });
+    }
+  });
+  $("btn-copy").addEventListener("click", async () => {
+    const input = $("share-url");
+    try { await navigator.clipboard.writeText(input.value); setMsg($("lobby-msg"), "Lien copié ! Envoie-le à ton adversaire 📋", "info"); }
+    catch (e) { input.select(); document.execCommand("copy"); setMsg($("lobby-msg"), "Lien copié !", "info"); }
+  });
+  $("btn-lobby-cancel").addEventListener("click", goHome);
+  $("btn-home").addEventListener("click", goHome);
+  $("btn-quit").addEventListener("click", goHome);
+  $("btn-rematch").addEventListener("click", () => {
+    sfxClick();
+    if (state.mode === "online") {
+      if (state.channel) state.channel.send({ type: "broadcast", event: "rematch", payload: { matchId: state.matchId, clientId } });
+      onRematchVote(clientId);
+    } else {
+      startMatch({ mode: state.mode, players: state.players, totalFrames: state.totalFrames });
+    }
+  });
+  const muteBtn = $("btn-mute");
+  const syncMute = () => { muteBtn.textContent = state.muted ? "🔇" : "🔊"; };
+  syncMute();
+  muteBtn.addEventListener("click", () => {
+    state.muted = !state.muted;
+    try { localStorage.setItem("bowling1v1-muted", state.muted ? "1" : "0"); } catch (e) {}
+    if (state.muted) sfxRollStop();
+    syncMute();
+    if (!state.muted) sfxClick();
+  });
+
+  // Boutons flèches (maintenir = répétition)
+  const hold = (id, dir) => {
+    const el = $(id);
+    let timer = null;
+    const start = (e) => { e.preventDefault(); adjustAim(dir); timer = setInterval(() => adjustAim(dir), 55); };
+    const stop = () => { if (timer) clearInterval(timer); timer = null; };
+    el.addEventListener("pointerdown", start);
+    el.addEventListener("pointerup", stop);
+    el.addEventListener("pointerleave", stop);
+    el.addEventListener("pointercancel", stop);
+  };
+  hold("btn-left", -1);
+  hold("btn-right", 1);
+
+  // Bouton d'action : clic pour valider, maintien pour la puissance
+  const actionBtn = $("btn-action");
+  actionBtn.addEventListener("pointerdown", (e) => {
+    if (state.phase === "power") { e.preventDefault(); audio(); startPower(); }
+  });
+  actionBtn.addEventListener("pointerup", () => { if (state.phase === "power") releasePower(); });
+  actionBtn.addEventListener("pointerleave", () => { if (state.phase === "power" && powerTimer) releasePower(); });
+  actionBtn.addEventListener("click", () => { if (state.phase === "position" || state.phase === "aim") actionPressed(); });
+
+  // Glisser sur la piste pour placer / viser
+  let dragX = null;
+  const canvas = renderer.domElement;
+  canvas.style.touchAction = "none";
+  canvas.addEventListener("pointerdown", (e) => { dragX = e.clientX; });
+  canvas.addEventListener("pointermove", (e) => {
+    if (dragX === null) return;
+    const dx = e.clientX - dragX;
+    if (Math.abs(dx) > 4) {
+      if (state.phase === "position") adjustAim(Math.sign(dx), Math.abs(dx) * 0.0011);
+      else if (state.phase === "aim") adjustAim(Math.sign(dx), Math.abs(dx) * 0.00010);
+      dragX = e.clientX;
+    }
+  });
+  canvas.addEventListener("pointerup", () => { dragX = null; });
+  canvas.addEventListener("pointercancel", () => { dragX = null; });
+
+  // Clavier
+  window.addEventListener("keydown", (e) => {
+    if (state.screen !== "game") return;
+    if (e.key === "ArrowLeft") { adjustAim(-1); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { adjustAim(1); e.preventDefault(); }
+    else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (state.phase === "power") { audio(); startPower(); }
+      else actionPressed();
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if ((e.key === " " || e.key === "Enter") && state.phase === "power") releasePower();
+  });
+
+  // Lien d'invitation ?room=XXXXX
+  const roomParam = new URLSearchParams(location.search).get("room");
+  if (roomParam) {
+    $("joincode").value = roomParam.toUpperCase().slice(0, 5);
+    selectMode("online");
+    if ($("name").value.trim()) {
+      setMsg($("home-msg"), "Invitation reçue ! Connexion au salon…", "info");
+      setTimeout(() => $("btn-join").click(), 450);
+    } else {
+      setMsg($("home-msg"), "🎳 Tu es invité à un duel ! Entre ton pseudo puis clique sur « Rejoindre ».", "info");
+      $("name").focus();
+    }
+  }
+  loadLeaderboard();
+}
+
+/* ---------- Démarrage ---------- */
+initScene();
+initUI();
+showScreen("home");
+
+/* Crochets de test (utilisés par les tests automatisés) */
+window.__bowling = {
+  state, simulateThrow, computeScores, playerFrameState, currentTurn, frameMarks,
+  startMatch, executeThrow, aiChooseThrow,
+  setQuality(q) { quality = q; applyQuality(); },
+  setFast(f) { state.fast = !!f; },
+  stepSim(n) { if (activeSim) { for (let i = 0; i < (n || 240) && !activeSim.finished; i++) activeSim.step(); syncMeshesFromSim(); } },
+  throwNow(params) { // lance immédiatement pour le joueur courant (tests)
+    $("controls").classList.add("hidden");
+    if (state.mode === "online" && isHumanTurn(state.currentPlayer)) broadcastThrow(params);
+    executeThrow(params, state.currentPlayer);
+  },
+};
+</script>
+</body>
+</html>
