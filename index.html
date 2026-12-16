@@ -288,7 +288,10 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<!-- supabase-js @2 (même version que Basket 1v1) : la 2.45.0 ne livrait pas
+     la présence déjà présente dans un salon à un nouvel abonné qui n'avait pas
+     encore tracké, donc l'invité voyait un salon vide (« Salon introuvable »). -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -634,7 +637,8 @@ const state = {
   aim: { x0: 0.18, angle: 0, spin: 0, power: 0 },
   throwSeq: 0, pendingResult: null, simDone: false,
   matchId: null, resultSaved: false, rematchVotes: new Set(),
-  opponentGone: false, starting: false,
+  opponentGone: false, starting: false, roomTimers: [], lastStartPayload: null,
+  matchStartedAt: 0, oppSeenInPresence: false,
   muted: localStorage.getItem("bowling1v1-muted") === "1",
 };
 
@@ -1687,55 +1691,143 @@ function presencePlayers() {
   Object.values(raw).forEach((arr) => arr.forEach((p) => out.push(p)));
   return out;
 }
+function clearRoomTimers() {
+  (state.roomTimers || []).forEach((t) => { clearInterval(t); clearTimeout(t); });
+  state.roomTimers = [];
+}
 async function enterRoom(code, asHost) {
+  clearRoomTimers();
   state.roomCode = code;
   state.isHost = asHost;
   state.mySlot = asHost ? 1 : 2;
   state.starting = false;
   state.opponentGone = false;
+  state.lastStartPayload = null;
+  const joinedAt = Date.now();
   const channel = supabaseClient.channel("bowling-room-" + code, {
     config: { presence: { key: clientId }, broadcast: { self: false } },
   });
   state.channel = channel;
-  let decided = false, decideAttempts = 0;
-  const decide = async () => {
-    if (decided) return;
-    const existing = presencePlayers().filter((p) => p.clientId !== clientId);
-    // Laisser le temps à la présence de se synchroniser (réseau lent)
-    if (!asHost && !existing.some((p) => p.slot === 1) && decideAttempts < 7) {
-      decideAttempts++;
-      setTimeout(decide, 600);
-      return;
-    }
-    decided = true;
-    if (asHost && existing.length >= 1) { await leaveChannel(); return enterRoom(makeCode(), true); }
-    if (!asHost && existing.length >= 2) {
-      await leaveChannel(); showScreen("home");
-      setMsg($("home-msg"), "Ce salon est déjà complet (2 joueurs). Demande un nouveau lien à ton ami !", "error");
-      return;
-    }
-    if (!asHost && !existing.some((p) => p.slot === 1)) {
-      await leaveChannel(); showScreen("home");
-      setMsg($("home-msg"), "Salon introuvable : vérifie le code, ou demande à ton ami de recréer un salon et de te renvoyer le lien.", "error");
-      return;
-    }
-    if (!asHost) {
-      const host = existing.find((p) => p.slot === 1);
-      if (host && host.frames) state.totalFrames = host.frames;
-    }
-    await channel.track({ clientId, name: state.myName, slot: state.mySlot, color: state.myColor, frames: state.totalFrames, joinedAt: Date.now() });
-    $("lobby-code").textContent = code;
-    $("share-url").value = shareLink(code);
-    $("lobby-sub").textContent = asHost
-      ? "Envoie ce lien à ton adversaire : la partie démarre dès qu'il rejoint ! (" + state.totalFrames + " manches)"
-      : "Tu as rejoint le salon de ton ami (" + state.totalFrames + " manches). Ça commence…";
-    setMsg($("lobby-msg"), "", "");
-    showScreen("lobby");
-    try { history.replaceState(null, "", "?room=" + code); } catch (e) {}
-    onPresenceSync();
+
+  // Salon d'attente affiché tout de suite, avec un message clair pendant la connexion.
+  $("lobby-code").textContent = code;
+  $("share-url").value = shareLink(code);
+  $("lobby-sub").textContent = asHost
+    ? "Envoie ce lien à ton adversaire : la partie démarre dès qu'il rejoint ! (" + state.totalFrames + " manches)"
+    : "Connexion au salon de ton ami…";
+  $("lobby-wait").textContent = asHost ? "⏳ En attente du 2ᵉ joueur…" : "⏳ Recherche du salon…";
+  setMsg($("lobby-msg"), "", "");
+  showScreen("lobby");
+  try { history.replaceState(null, "", "?room=" + code); } catch (e) {}
+
+  let subscribedOnce = false;
+  let hostSeen = asHost;      // invité : l'hôte a été vu (présence ou handshake)
+  let failed = false;
+  const myInfo = () => ({
+    clientId, name: state.myName, slot: state.mySlot,
+    color: state.myColor, frames: state.totalFrames, joinedAt,
+  });
+  // Handshake broadcast : chacun s'annonce régulièrement dans le salon.
+  // L'hôte démarre dès le « hello » de l'invité (sans attendre la propagation
+  // de la présence, qui peut prendre quelques secondes), et l'invité sait que
+  // le salon existe dès le « host-here » de l'hôte.
+  const announce = () => {
+    if (state.channel !== channel || state.screen !== "lobby") return;
+    channel.send({ type: "broadcast", event: asHost ? "host-here" : "hello", payload: myInfo() })
+      .catch(() => {});
   };
+  const failToHome = async (msg) => {
+    if (failed) return;
+    failed = true;
+    await leaveChannel();
+    showScreen("home");
+    setMsg($("home-msg"), msg, "error");
+  };
+  const startAsHost = (opp) => {
+    if (!asHost || state.starting || state.screen !== "lobby" || !opp || !opp.clientId) return;
+    state.starting = true;
+    clearRoomTimers();
+    $("lobby-wait").textContent = "🎳 " + (cleanName(opp.name) || "Ton adversaire") + " a rejoint ! La partie démarre…";
+    const payload = {
+      matchId: "bowl-" + Date.now() + "-" + Math.floor(Math.random() * 1e6),
+      totalFrames: state.totalFrames,
+      players: [
+        { name: state.myName, color: state.myColor, clientId },
+        { name: cleanName(opp.name) || "Joueur 2", color: opp.color | 0, clientId: opp.clientId },
+      ],
+    };
+    state.lastStartPayload = payload;
+    setTimeout(() => {
+      if (state.channel === channel) {
+        channel.send({ type: "broadcast", event: "start", payload }).catch(() => {});
+      }
+      beginOnlineMatch(payload);
+    }, 500);
+  };
+  const noteHost = (host) => {
+    if (asHost || !host) return;
+    if (host.frames) state.totalFrames = host.frames;
+    if (!hostSeen) {
+      hostSeen = true;
+      $("lobby-sub").textContent = "Tu as rejoint le salon de " + (cleanName(host.name) || "ton ami") +
+        " (" + state.totalFrames + " manches). Ça commence…";
+      $("lobby-wait").textContent = "🎳 Salon trouvé ! Démarrage de la partie…";
+    }
+  };
+  // Décisions à partir de la présence (en complément du handshake).
+  const checkPresence = () => {
+    if (state.channel !== channel || state.screen !== "lobby" || failed) return;
+    const others = presencePlayers().filter((pl) => pl.clientId !== clientId);
+    if (asHost) {
+      // Collision de code : un autre hôte plus ancien occupe déjà ce salon.
+      const otherHost = others.find((pl) => pl.slot === 1 &&
+        ((pl.joinedAt || 0) < joinedAt || ((pl.joinedAt || 0) === joinedAt && pl.clientId < clientId)));
+      if (otherHost && !state.starting) {
+        failed = true;
+        leaveChannel().then(() => enterRoom(makeCode(), true));
+        return;
+      }
+      const opp = others.find((pl) => pl.slot === 2);
+      if (opp) startAsHost(opp);
+    } else {
+      const host = others.find((pl) => pl.slot === 1);
+      if (host) noteHost(host);
+      if (others.length >= 2) {
+        failToHome("Ce salon est déjà complet (2 joueurs). Demande un nouveau lien à ton ami !");
+      }
+    }
+  };
+  state._checkPresence = checkPresence;
+
   channel
-    .on("presence", { event: "sync" }, () => { if (decided) onPresenceSync(); })
+    .on("presence", { event: "sync" }, () => onPresenceSync())
+    .on("presence", { event: "join" }, () => onPresenceSync())
+    .on("broadcast", { event: "host-here" }, ({ payload }) => {
+      if (!payload || payload.clientId === clientId) return;
+      if (asHost) {
+        // Un autre hôte plus ancien sur le même code : je change de salon.
+        if (state.screen === "lobby" && !state.starting &&
+            ((payload.joinedAt || 0) < joinedAt ||
+             ((payload.joinedAt || 0) === joinedAt && payload.clientId < clientId))) {
+          failed = true;
+          leaveChannel().then(() => enterRoom(makeCode(), true));
+        }
+      } else if (state.screen === "lobby") {
+        noteHost(payload);
+      }
+    })
+    .on("broadcast", { event: "hello" }, ({ payload }) => {
+      if (!asHost || !payload || payload.clientId === clientId) return;
+      if (state.screen === "lobby") {
+        announce(); // l'invité sait tout de suite que le salon existe
+        startAsHost(payload);
+      } else if ((state.screen === "game" || state.screen === "result") &&
+                 state.lastStartPayload && state.players[1] &&
+                 payload.clientId === state.players[1].clientId) {
+        // L'invité n'a pas reçu le « start » : on le lui renvoie.
+        channel.send({ type: "broadcast", event: "start", payload: state.lastStartPayload }).catch(() => {});
+      }
+    })
     .on("broadcast", { event: "start" }, ({ payload }) => {
       if (state.screen === "lobby" || state.screen === "result") beginOnlineMatch(payload);
     })
@@ -1746,17 +1838,35 @@ async function enterRoom(code, asHost) {
       if (payload && payload.matchId === state.matchId) onRematchVote(payload.clientId);
     })
     .subscribe(async (status) => {
-      if (status === "SUBSCRIBED") setTimeout(decide, 650);
-      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        if (!decided) {
-          decided = true;
-          await leaveChannel(); showScreen("home");
-          setMsg($("home-msg"), "Connexion au salon impossible. Vérifie ta connexion internet, ou joue en solo contre l'IA.", "error");
+      if (status === "SUBSCRIBED") {
+        subscribedOnce = true;
+        // Track immédiat des deux côtés : indispensable pour recevoir la
+        // présence des joueurs déjà dans le salon (et être vu par eux).
+        try { await channel.track(myInfo()); } catch (e) {}
+        if (state.channel !== channel) return;
+        announce();
+        checkPresence();
+        if (!state.roomTimers || !state.roomTimers.length) {
+          state.roomTimers.push(setInterval(() => { announce(); checkPresence(); }, 1500));
+          if (!asHost) {
+            // Attente généreuse avant de déclarer le salon introuvable.
+            state.roomTimers.push(setTimeout(() => {
+              if (!hostSeen && state.screen === "lobby") {
+                failToHome("Salon introuvable : vérifie le code, ou demande à ton ami de recréer un salon et de te renvoyer le lien.");
+              }
+            }, 15000));
+          }
         }
+      } else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !subscribedOnce) {
+        failToHome("Connexion au salon impossible. Vérifie ta connexion internet, ou joue en solo contre l'IA.");
       }
+      // Après une première connexion réussie, Realtime se reconnecte tout
+      // seul et repasse par SUBSCRIBED (nouveau track + annonce ci-dessus).
     });
 }
 async function leaveChannel() {
+  clearRoomTimers();
+  state._checkPresence = null;
   const ch = state.channel;
   state.channel = null;
   if (ch) {
@@ -1768,26 +1878,16 @@ function onPresenceSync() {
   const players = presencePlayers();
   const opp = players.find((p) => p.clientId !== clientId);
   if (state.screen === "lobby") {
-    if (state.isHost && opp && opp.slot === 2 && !state.starting) {
-      state.starting = true;
-      $("lobby-wait").textContent = "🎳 " + cleanName(opp.name) + " a rejoint ! La partie démarre…";
-      const payload = {
-        matchId: "bowl-" + Date.now() + "-" + Math.floor(Math.random() * 1e6),
-        totalFrames: state.totalFrames,
-        players: [
-          { name: state.myName, color: state.myColor, clientId },
-          { name: cleanName(opp.name) || "Joueur 2", color: opp.color | 0, clientId: opp.clientId },
-        ],
-      };
-      setTimeout(() => {
-        if (state.channel) state.channel.send({ type: "broadcast", event: "start", payload });
-        beginOnlineMatch(payload);
-      }, 700);
-    } else if (!opp) {
-      $("lobby-wait").textContent = state.isHost ? "⏳ En attente du 2ᵉ joueur…" : "⏳ Connexion au salon…";
-    }
+    if (state._checkPresence) state._checkPresence();
   } else if (state.screen === "game" && state.mode === "online") {
-    if (!opp && !state.opponentGone) {
+    if (opp) {
+      state.oppSeenInPresence = true;
+      state.opponentGone = false;
+    } else if (!state.opponentGone &&
+               (state.oppSeenInPresence || Date.now() - (state.matchStartedAt || 0) > 25000)) {
+      // La présence de l'adversaire peut mettre quelques secondes à arriver
+      // après le démarrage par handshake : ne conclure à un départ que s'il
+      // avait été vu, ou après un délai de grâce.
       state.opponentGone = true;
       const turn = currentTurn(state.rolls[0], state.rolls[1], state.totalFrames);
       if (!turn.over) {
@@ -1800,7 +1900,12 @@ function onPresenceSync() {
 }
 function beginOnlineMatch(payload) {
   if (!payload || !payload.players) return;
+  if (state.screen === "game" && payload.matchId && payload.matchId === state.matchId) return;
+  clearRoomTimers();
   state.starting = false;
+  state.matchStartedAt = Date.now();
+  state.oppSeenInPresence = false;
+  if (state.isHost) state.lastStartPayload = payload;
   startMatch({ mode: "online", players: payload.players, totalFrames: payload.totalFrames, matchId: payload.matchId });
 }
 function broadcastThrow(params) {
