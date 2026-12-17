@@ -12,7 +12,9 @@ pistes, enseigne néon, confettis, caméra qui suit la boule puis zoome sur les 
   5 caractères. La partie démarre automatiquement dès que le 2ᵉ joueur rejoint. Tours alternés
   synchronisés en direct : le lanceur diffuse les paramètres de son lancer, l'adversaire voit la même
   animation (physique déterministe) et le résultat officiel est confirmé par le lanceur. Visée de
-  l'adversaire visible en direct. Revanche à la fin si les deux joueurs sont d'accord.
+  l'adversaire visible en direct. Revanche à la fin si les deux joueurs sont d'accord. Si un onglet
+  passe en arrière-plan pendant les boules adverses, les lancers et résultats reçus sont mis en
+  file (par numéro de séquence) et rejoués dans l'ordre au retour au premier plan.
 - **🤖 Solo contre l'IA** : 3 niveaux (Facile / Moyen / Pro).
 - **👥 2 joueurs sur le même appareil** : à tour de rôle.
 

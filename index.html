@@ -635,7 +635,7 @@ const state = {
   mask: Array(10).fill(true),
   phase: "idle",            // idle | position | aim | power | rolling | settling | ai-think
   aim: { x0: 0.18, angle: 0, spin: 0, power: 0 },
-  throwSeq: 0, pendingResult: null, simDone: false,
+  throwSeq: 0, pendingResults: {}, queuedThrows: [], simDone: false,
   matchId: null, resultSaved: false, rematchVotes: new Set(),
   opponentGone: false, starting: false, roomTimers: [], lastStartPayload: null,
   matchStartedAt: 0, oppSeenInPresence: false,
@@ -1417,8 +1417,8 @@ function startMatch(opts) {
   state.rolls = [[], []];
   state.mask = Array(10).fill(true);
   state.throwSeq = 0;
-  state.pendingResult = null;
-  state.queuedThrow = null;
+  state.pendingResults = {};
+  state.queuedThrows = [];
   state.resultSaved = false;
   state.rematchVotes = new Set();
   state.opponentGone = false;
@@ -1479,9 +1479,10 @@ async function beginTurn(token) {
     state.phase = "waiting";
     $("banner").textContent = "⏳ Au tour de " + playerName(p) + "… Manche " + (st.frame + 1) + " · " + ballLabel;
     $("controls").classList.add("hidden");
-    if (state.queuedThrow) {
-      const q = state.queuedThrow; state.queuedThrow = null;
-      setTimeout(() => { if (state.phase === "waiting") onRemoteThrow(q); }, 350);
+    if (state.queuedThrows.length) {
+      // Des lancers adverses sont arrivés pendant l'animation précédente
+      // (typiquement onglet en arrière-plan) : on les rejoue dans l'ordre.
+      setTimeout(() => { if (token === state.matchToken) drainQueuedThrows(); }, 350);
     }
   }
 }
@@ -1551,8 +1552,11 @@ function actionPressed() {
 function executeThrow(params, playerIdx) {
   state.phase = "rolling";
   state.throwSeq += 1;
+  const seq = state.throwSeq;
   state.simDone = false;
-  if (state.pendingResult && state.pendingResult.seq !== state.throwSeq) state.pendingResult = null;
+  // Ne jamais jeter un résultat reçu en avance : si l'onglet était en
+  // arrière-plan, les résultats des boules suivantes attendent déjà dans
+  // pendingResults, indexés par leur seq, jusqu'à leur tour.
   setBallColor(state.players[playerIdx].color);
   ballMesh.visible = true;
   ballMesh.position.set(-params.x0, BOWL.BALL_R, 0.4);
@@ -1564,12 +1568,19 @@ function executeThrow(params, playerIdx) {
   sfxRollStart();
   const token = state.matchToken;
   onSimFinished = (result) => {
+    if (token !== state.matchToken) return;
     state.simDone = true;
     if (state.mode === "online" && playerIdx !== state.mySlot - 1) {
-      // Lancer adverse : attendre aussi le résultat officiel du lanceur
+      // Lancer adverse : attendre aussi le résultat officiel du lanceur.
+      // Il a pu arriver pendant l'animation (ou avant, onglet en
+      // arrière-plan) : on prend celui de CE seq, les suivants restent
+      // en file pour leurs propres simulations.
       state.localSimResult = result;
-      if (state.pendingResult && state.pendingResult.seq === state.throwSeq) applyThrowResult(playerIdx, state.pendingResult, token);
-      else $("banner").textContent = "⏳ Résultat en cours de réception…";
+      const official = state.pendingResults[seq];
+      if (official) {
+        delete state.pendingResults[seq];
+        applyThrowResult(playerIdx, official, token);
+      } else $("banner").textContent = "⏳ Résultat en cours de réception…";
     } else {
       if (state.mode === "online") broadcastResult(result);
       applyThrowResult(playerIdx, result, token);
@@ -1933,9 +1944,7 @@ function broadcastAim() {
     payload: { matchId: state.matchId, slot: state.mySlot, x0: state.aim.x0, angle: state.aim.angle, spin: state.aim.spin },
   });
 }
-function onRemoteThrow(payload) {
-  if (!payload || payload.matchId !== state.matchId || payload.slot === state.mySlot) return;
-  if (state.phase !== "waiting") { state.queuedThrow = payload; return; }
+function startRemoteThrow(payload) {
   const p = payload.params || {};
   const params = {
     x0: clamp(Number(p.x0) || 0, -0.46, 0.46),
@@ -1945,15 +1954,71 @@ function onRemoteThrow(payload) {
   };
   executeThrow(params, state.currentPlayer);
 }
+/* File des lancers adverses reçus pendant une animation locale — le cas
+   typique : onglet en arrière-plan (requestAnimationFrame en pause) pendant
+   que l'adversaire enchaîne ses deux boules. Chaque lancer garde son seq,
+   la file est triée et dédupliquée, et drainQueuedThrows() les rejoue dans
+   l'ordre dès que c'est au tour de l'adversaire (phase "waiting"). */
+function queueRemoteThrow(payload) {
+  const seq = payload.seq | 0;
+  if (seq && seq <= state.throwSeq) return; // déjà joué ici
+  if (seq && state.queuedThrows.some((q) => (q.seq | 0) === seq)) return; // doublon
+  state.queuedThrows.push(payload);
+  state.queuedThrows.sort((a, b) => ((a.seq | 0) || 0) - ((b.seq | 0) || 0));
+}
+function drainQueuedThrows() {
+  if (state.screen !== "game" || state.mode !== "online" || state.phase !== "waiting") return;
+  while (state.queuedThrows.length && (state.queuedThrows[0].seq | 0) &&
+         (state.queuedThrows[0].seq | 0) <= state.throwSeq) state.queuedThrows.shift(); // périmés
+  const next = state.queuedThrows[0];
+  if (!next) return;
+  const seq = next.seq | 0;
+  // N'exécuter que le lancer attendu : si un seq intermédiaire manque, on
+  // attend son arrivée plutôt que de désynchroniser les tableaux.
+  if (seq && seq !== state.throwSeq + 1) return;
+  state.queuedThrows.shift();
+  startRemoteThrow(next);
+}
+function onRemoteThrow(payload) {
+  if (!payload || payload.matchId !== state.matchId || payload.slot === state.mySlot) return;
+  if (state.phase !== "waiting") { queueRemoteThrow(payload); return; }
+  const seq = payload.seq | 0;
+  if (seq && seq <= state.throwSeq) return; // déjà joué ici
+  if (seq && seq !== state.throwSeq + 1) { queueRemoteThrow(payload); return; }
+  startRemoteThrow(payload);
+}
 function onRemoteResult(payload) {
   if (!payload || payload.matchId !== state.matchId || payload.slot === state.mySlot) return;
   const result = { seq: payload.seq | 0, pinsDown: payload.pinsDown | 0, fallen: (payload.fallen || []).map(Boolean), gutter: !!payload.gutter };
-  state.pendingResult = result;
-  if (state.simDone && state.phase === "rolling") {
+  if (result.seq && result.seq < state.throwSeq) return; // résultat déjà appliqué
+  if (result.seq === state.throwSeq && state.phase !== "rolling") return; // déjà appliqué / en cours
+  // Un emplacement par seq : le résultat de la 2ᵉ boule ne doit jamais
+  // écraser celui de la 1ʳᵉ encore en cours de simulation locale.
+  state.pendingResults[result.seq] = result;
+  if (state.simDone && state.phase === "rolling" && result.seq === state.throwSeq) {
+    delete state.pendingResults[result.seq];
     state.phase = "settling-pending";
     applyThrowResult(state.currentPlayer, result, state.matchToken);
   }
 }
+/* Retour au premier plan : rattraper sans intervention ce qui est arrivé
+   pendant que l'onglet dormait. Les animations reprennent d'elles-mêmes
+   (requestAnimationFrame repart) ; ici on débloque les cas où le résultat
+   officiel ou le lancer suivant attendent déjà en file. */
+function catchUpRemoteQueue() {
+  if (state.screen !== "game" || state.mode !== "online") return;
+  const official = state.pendingResults[state.throwSeq];
+  if (official && state.simDone && state.phase === "rolling") {
+    delete state.pendingResults[state.throwSeq];
+    state.phase = "settling-pending";
+    applyThrowResult(state.currentPlayer, official, state.matchToken);
+    return;
+  }
+  drainQueuedThrows();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") catchUpRemoteQueue();
+});
 function onRemoteAim(payload) {
   if (!payload || payload.matchId !== state.matchId || payload.slot === state.mySlot) return;
   if (state.phase !== "waiting") return;
@@ -2101,7 +2166,9 @@ function selectMode(mode) {
 }
 async function goHome() {
   state.matchToken = (state.matchToken || 0) + 1;
-  activeSim = null; sfxRollStop();
+  state.pendingResults = {};
+  state.queuedThrows = [];
+  activeSim = null; onSimFinished = null; sfxRollStop();
   if (powerTimer) { clearInterval(powerTimer); powerTimer = null; }
   await leaveChannel();
   state.players = [];
@@ -2304,7 +2371,7 @@ showScreen("home");
 /* Crochets de test (utilisés par les tests automatisés) */
 window.__bowling = {
   state, simulateThrow, computeScores, playerFrameState, currentTurn, frameMarks,
-  startMatch, executeThrow, aiChooseThrow,
+  startMatch, executeThrow, aiChooseThrow, onRemoteThrow, onRemoteResult, catchUpRemoteQueue,
   setQuality(q) { quality = q; applyQuality(); },
   setFast(f) { state.fast = !!f; },
   stepSim(n) { if (activeSim) { for (let i = 0; i < (n || 240) && !activeSim.finished; i++) activeSim.step(); syncMeshesFromSim(); } },
