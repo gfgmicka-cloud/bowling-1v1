@@ -1,16 +1,22 @@
 # 🎳 Bowling 3D — 1 contre 1
 
 Jeu de bowling **3D en ligne, 1 contre 1**, en français, dans un seul fichier `index.html` (aucun build).
-Salle de bowling néon en vraie 3D (Three.js), design « Neon Arcade v2 » : piste en bois verni avec
-reflets des néons et des quilles, gouttières lumineuses, quilles blanches à bandes rouges, boule
-brillante marbrée iridescente au choix de couleur avec traînée lumineuse, écrans LED animés au-dessus
-des pistes (vagues de couleurs, flash « STRIKE ! »), bandeau LED et enseigne néon scintillante,
-plafond à rampes de lumières animées, faisceaux de projecteurs, boule disco, affiches et anneaux
-néon sur les murs, public stylisé qui bouge (ola sur strike), zone joueurs avec sièges/tables/racks
-de boules, pistes voisines vivantes, pinsetter détaillé, étincelles d'impact, light-show disco sur
-strike/spare, confettis, caméra cinématique (orbite au menu, suivi avec FOV vitesse, zoom quilles),
-interface en verre dépoli, sons synthétisés (roulement, choc des quilles, jingles strike/spare)
-avec bouton muet. Les effets coûteux se coupent automatiquement en qualité basse (fps).
+Design « Neon Arcade v3 », rendu premium dans le navigateur : moteur Three.js moderne (modules ES,
+post-processing **bloom** sur les néons/LED, antialiasing FXAA, tone mapping ACES, environnement PMREM
+pour les reflets PBR), **reflet planaire** des quilles et de la boule sur la piste en bois verni
+(texture haute résolution, flèches et points d'alignement incrustés), quilles haute qualité à
+décalcomanie couronne, boule marbrée iridescente à trous biseautés avec ruban lumineux, et surtout
+**deux bowleurs 3D animés** (maillots aux couleurs des joueurs) : ils tiennent leur boule pendant la
+visée, font leur élan et leur lâcher synchronisés au lancer, célèbrent les strikes et accusent les
+gouttières, pendant que l'adversaire regarde depuis le côté. Salle en profondeur : fermes de plafond,
+masking units numérotés, grand écran LED suspendu, murs texturés, public avec bras levés (ola),
+pistes voisines vivantes, light-show disco sur strike/spare, caméra cinématique (travelling au menu,
+par-dessus l'épaule en visée, suivi au ras de la piste, zoom impact). Sons synthétisés (roulement,
+choc des quilles, jingles strike/spare) avec bouton muet.
+
+Niveaux de qualité automatiques (fps + appareil) : **haut** = bloom + reflet de piste + ombres 2048 ;
+**moyen** (mobile/tablette par défaut) = bloom réduit, reflet conservé, ombres 1024 ; **bas** = sans
+post-processing ni reflet, effets coûteux coupés, pour rester fluide partout.
 
 ## Modes de jeu
 
@@ -64,7 +70,7 @@ create policy "insertion publique" on public.bowling_scores for insert with chec
 
 ## Technique
 
-- Front : HTML/CSS/JS vanilla + [Three.js 0.149](https://threejs.org) via CDN épinglé (jsDelivr),
+- Front : HTML/CSS/JS vanilla + [Three.js 0.170 (modules ES + addons officiels : bloom, FXAA, Reflector)](https://threejs.org) via CDN épinglé (jsDelivr),
   textures procédurales (bois, marbrures de boule, enseigne néon), ombres douces, brouillard léger,
   reflets d'environnement néon, qualité adaptative selon les fps, `devicePixelRatio` plafonné,
   zones sûres (encoche), gros boutons tactiles, responsive portrait/paysage.
