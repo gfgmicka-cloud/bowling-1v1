@@ -1,14 +1,18 @@
 # 🎳 Bowling 3D — 1 contre 1
 
 Jeu de bowling **3D en ligne, 1 contre 1**, en français, dans un seul fichier `index.html` (aucun build).
-Design « Neon Arcade v3 », rendu premium dans le navigateur : moteur Three.js moderne (modules ES,
+Design « Neon Arcade v3.1 », rendu premium dans le navigateur : moteur Three.js moderne (modules ES,
 post-processing **bloom** sur les néons/LED, antialiasing FXAA, tone mapping ACES, environnement PMREM
 pour les reflets PBR), **reflet planaire** des quilles et de la boule sur la piste en bois verni
 (texture haute résolution, flèches et points d'alignement incrustés), quilles haute qualité à
 décalcomanie couronne, boule marbrée iridescente à trous biseautés avec ruban lumineux, et surtout
 **deux bowleurs 3D animés** (maillots aux couleurs des joueurs) : ils tiennent leur boule pendant la
 visée, font leur élan et leur lâcher synchronisés au lancer, célèbrent les strikes et accusent les
-gouttières, pendant que l'adversaire regarde depuis le côté. Salle en profondeur : fermes de plafond,
+gouttières, pendant que l'adversaire regarde depuis le côté. Cadrage v3.1 : caméra de visée reculée
+selon le format d'écran pour garder le bowleur en entier au premier plan (accueil, visée, élan,
+tour adverse, du mobile portrait au grand écran). Trajectoire de visée en pointillés **rouges**
+lumineux à contour sombre, anneau cible et balise rouges, bien visibles sur le bois clair.
+Salle en profondeur : fermes de plafond,
 masking units numérotés, grand écran LED suspendu, murs texturés, public avec bras levés (ola),
 pistes voisines vivantes, light-show disco sur strike/spare, caméra cinématique (travelling au menu,
 par-dessus l'épaule en visée, suivi au ras de la piste, zoom impact). Sons synthétisés (roulement,
