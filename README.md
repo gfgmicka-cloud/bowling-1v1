@@ -1,10 +1,16 @@
 # 🎳 Bowling 3D — 1 contre 1
 
 Jeu de bowling **3D en ligne, 1 contre 1**, en français, dans un seul fichier `index.html` (aucun build).
-Salle de bowling néon en vraie 3D (Three.js) : piste en bois verni avec reflets, gouttières, quilles
-blanches à bandes rouges, boule brillante marbrée au choix de couleur, écrans de score au-dessus des
-pistes, enseigne néon, confettis, caméra qui suit la boule puis zoome sur les quilles, sons synthétisés
-(roulement, choc des quilles, jingles strike/spare) avec bouton muet.
+Salle de bowling néon en vraie 3D (Three.js), design « Neon Arcade v2 » : piste en bois verni avec
+reflets des néons et des quilles, gouttières lumineuses, quilles blanches à bandes rouges, boule
+brillante marbrée iridescente au choix de couleur avec traînée lumineuse, écrans LED animés au-dessus
+des pistes (vagues de couleurs, flash « STRIKE ! »), bandeau LED et enseigne néon scintillante,
+plafond à rampes de lumières animées, faisceaux de projecteurs, boule disco, affiches et anneaux
+néon sur les murs, public stylisé qui bouge (ola sur strike), zone joueurs avec sièges/tables/racks
+de boules, pistes voisines vivantes, pinsetter détaillé, étincelles d'impact, light-show disco sur
+strike/spare, confettis, caméra cinématique (orbite au menu, suivi avec FOV vitesse, zoom quilles),
+interface en verre dépoli, sons synthétisés (roulement, choc des quilles, jingles strike/spare)
+avec bouton muet. Les effets coûteux se coupent automatiquement en qualité basse (fps).
 
 ## Modes de jeu
 
